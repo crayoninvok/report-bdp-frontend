@@ -134,7 +134,7 @@ export const DashboardCostOverallView: React.FC<DashboardCostOverallViewProps> =
     }
     return timeMode === "monthly"
       ? ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agst", "Sept", "Okt", "Nov"]
-      : ["W41", "W42", "W43", "W44", "W45", "W46"];
+      : ["W41", "W42", "W43", "W44", "W45", "W46", "W47"];
   }, [activeDataset, timeMode]);
 
   // Load data from backend
