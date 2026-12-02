@@ -137,7 +137,7 @@ export default function TicketPlafonMonitoringView({ user }: TicketPlafonMonitor
   // Analytics Chart States
   const [analyticsData, setAnalyticsData] = useState<TicketAnalyticsData | null>(null);
   const [loadingAnalytics, setLoadingAnalytics] = useState<boolean>(true);
-  const [chartViewMode, setChartViewMode] = useState<"trend_nominal" | "trend_tickets" | "top_manpower">("trend_nominal");
+  const [chartViewMode, setChartViewMode] = useState<"trend_nominal" | "trend_tickets" | "top_manpower" | "refund_data">("trend_nominal");
   const [isChartCollapsed, setIsChartCollapsed] = useState<boolean>(false);
 
   // Form states for Record Ticket
@@ -1067,6 +1067,23 @@ export default function TicketPlafonMonitoringView({ user }: TicketPlafonMonitor
                 <Award className="w-3.5 h-3.5 text-amber-600" />
                 <span>Top 10 Manpower</span>
               </button>
+              <button
+                type="button"
+                onClick={() => setChartViewMode("refund_data")}
+                className={`px-3 py-1.5 rounded-lg transition-all flex items-center gap-1.5 ${
+                  chartViewMode === "refund_data"
+                    ? "bg-white text-cyan-700 shadow-xs font-bold"
+                    : "text-slate-600 hover:text-slate-900"
+                }`}
+              >
+                <RotateCcw className="w-3.5 h-3.5 text-cyan-600" />
+                <span>Data Refund</span>
+                {analyticsData?.summaryYtd?.totalRefundTickets ? (
+                  <span className="px-1.5 py-0.2 rounded-full text-[10px] font-extrabold bg-cyan-100 text-cyan-800">
+                    {analyticsData.summaryYtd.totalRefundTickets}
+                  </span>
+                ) : null}
+              </button>
             </div>
 
             {/* Collapse / Expand Toggle */}
@@ -1108,7 +1125,9 @@ export default function TicketPlafonMonitoringView({ user }: TicketPlafonMonitor
                     {formatRupiah(analyticsData.summaryYtd.totalCostYtd)}
                   </div>
                   <div className="text-[10px] text-slate-500 mt-0.5">
-                    Akumulasi biaya penerbangan
+                    {analyticsData.summaryYtd.totalRefundTickets
+                      ? `Net setelah ${analyticsData.summaryYtd.totalRefundTickets}x refund (-${formatRupiah(analyticsData.summaryYtd.totalRefundAmount || 0)})`
+                      : "Akumulasi biaya penerbangan"}
                   </div>
                 </div>
 
@@ -1364,7 +1383,7 @@ export default function TicketPlafonMonitoringView({ user }: TicketPlafonMonitor
                   </ResponsiveContainer>
                 </div>
               </div>
-            ) : (
+            ) : chartViewMode === "top_manpower" ? (
               /* VIEW 3: Top 10 Manpower dengan Pembelian Tiket Tertinggi YTD */
               <div className="space-y-3">
                 <div className="flex items-center justify-between text-xs text-slate-500 px-1">
@@ -1442,6 +1461,102 @@ export default function TicketPlafonMonitoringView({ user }: TicketPlafonMonitor
                     );
                   })}
                 </div>
+              </div>
+            ) : (
+              /* VIEW 4: Data Riwayat Refund Tiket */
+              <div className="space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500 px-1">
+                  <span className="font-semibold text-slate-700 flex items-center gap-1.5">
+                    <RotateCcw className="w-4 h-4 text-cyan-600" />
+                    Daftar Tiket Refund (Credit Note / Pengembalian Dana ke Plafon)
+                  </span>
+                  <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                    <span className="px-2.5 py-0.5 rounded-full bg-cyan-50 text-cyan-800 border border-cyan-200 font-bold">
+                      {analyticsData.summaryYtd.totalRefundTickets || 0} Tiket Refund
+                    </span>
+                    <span className="px-2.5 py-0.5 rounded-full bg-emerald-50 text-emerald-800 border border-emerald-200 font-mono font-bold">
+                      Total Refund: {formatRupiah(analyticsData.summaryYtd.totalRefundAmount || 0)}
+                    </span>
+                  </div>
+                </div>
+
+                {!analyticsData.refundedTickets || analyticsData.refundedTickets.length === 0 ? (
+                  <div className="p-8 text-center text-xs text-slate-400 border border-dashed border-slate-200 rounded-xl">
+                    Belum ada tiket berstatus Refunded atau Partial Refund pada filter site ini.
+                  </div>
+                ) : (
+                  <div className="rounded-xl border border-slate-200 overflow-hidden max-h-88 overflow-y-auto">
+                    <table className="w-full text-left border-collapse text-xs">
+                      <thead className="sticky top-0 bg-slate-50 border-b border-slate-200 text-slate-500 font-bold uppercase tracking-wider text-[10px] z-10">
+                        <tr>
+                          <th className="py-2.5 px-3">Karyawan</th>
+                          <th className="py-2.5 px-3">No. Tiket & Rute</th>
+                          <th className="py-2.5 px-3">Tgl Berangkat</th>
+                          <th className="py-2.5 px-3 text-right">Biaya Awal</th>
+                          <th className="py-2.5 px-3 text-right">Dana Refund</th>
+                          <th className="py-2.5 px-3 text-right">Net Terpakai</th>
+                          <th className="py-2.5 px-3 text-center">CN & Transfer Back</th>
+                          <th className="py-2.5 px-3 text-center">Status</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y divide-slate-100">
+                        {analyticsData.refundedTickets.map((rt) => (
+                          <tr key={rt.id} className="hover:bg-slate-50/80 transition-colors">
+                            <td className="py-2.5 px-3">
+                              <div className="font-bold text-slate-900">{rt.fullName}</div>
+                              <div className="text-[10px] font-mono text-slate-500">
+                                {rt.employeeId} • {rt.site}
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-3">
+                              <div className="font-mono font-bold text-blue-600 text-[11px]">
+                                {rt.ticketNumber || "-"}
+                              </div>
+                              <div className="text-[10px] text-slate-500">
+                                {rt.airline || "-"} • {rt.destination || "-"}
+                              </div>
+                            </td>
+                            <td className="py-2.5 px-3 text-slate-700 font-medium whitespace-nowrap">
+                              {formatDate(rt.departureDate)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-mono text-slate-500 whitespace-nowrap">
+                              {formatRupiah(rt.originalCost)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-mono font-bold text-emerald-700 whitespace-nowrap">
+                              +{formatRupiah(rt.refundedAmount)}
+                            </td>
+                            <td className="py-2.5 px-3 text-right font-mono font-bold text-slate-900 whitespace-nowrap">
+                              {formatRupiah(rt.netCost)}
+                            </td>
+                            <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                              {rt.cnNo ? (
+                                <div className="text-[10px] font-mono font-bold text-slate-700">{rt.cnNo}</div>
+                              ) : (
+                                <div className="text-[10px] text-slate-400">-</div>
+                              )}
+                              {rt.transferBackDate && (
+                                <div className="text-[10px] text-slate-500">
+                                  TB: {formatDate(rt.transferBackDate)}
+                                </div>
+                              )}
+                            </td>
+                            <td className="py-2.5 px-3 text-center whitespace-nowrap">
+                              <span
+                                className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold ${
+                                  rt.status === "Refunded"
+                                    ? "bg-purple-100 text-purple-800 border border-purple-200"
+                                    : "bg-cyan-100 text-cyan-800 border border-cyan-200"
+                                }`}
+                              >
+                                {rt.status}
+                              </span>
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
               </div>
             )}
           </div>
@@ -2375,11 +2490,16 @@ export default function TicketPlafonMonitoringView({ user }: TicketPlafonMonitor
                               (Dana kembali ke plafon)
                             </span>
                           )}
+                          {item.status === "Partial Refund" && (
+                            <span className="text-[10px] text-cyan-700 font-bold block mt-0.5">
+                              (Net pasca-refund)
+                            </span>
+                          )}
                         </div>
                         {canEditTicket && (
                           <div className="flex items-center gap-1.5 pt-1">
                             {/* Tombol Refund / Batal Refund */}
-                            {item.status !== "Refunded" ? (
+                            {item.status !== "Refunded" && (
                               <button
                                 onClick={() => handleOpenRefundModal(item)}
                                 title="Refund Tiket (Kembalikan Dana ke Plafon)"
@@ -2388,7 +2508,8 @@ export default function TicketPlafonMonitoringView({ user }: TicketPlafonMonitor
                                 <RotateCcw className="w-3 h-3" />
                                 <span>Refund</span>
                               </button>
-                            ) : (
+                            )}
+                            {(item.status === "Refunded" || item.status === "Partial Refund") && (
                               <button
                                 onClick={() => handleCancelRefund(item)}
                                 title="Batalkan status refund (Kembali memotong plafon)"

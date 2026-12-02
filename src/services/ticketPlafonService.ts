@@ -91,12 +91,36 @@ export interface TicketAnalyticsSummary {
   totalUniqueManpowerYtd: number;
   averageCostPerTicket: number;
   averageTicketsPerManpower: number;
+  totalRefundTickets?: number;
+  totalRefundAmount?: number;
+  fullRefundCount?: number;
+  partialRefundCount?: number;
+}
+
+export interface RefundedTicketItem {
+  id: string;
+  employeeId: string;
+  fullName: string;
+  jobPosition: string;
+  site: string;
+  ticketNumber: string | null;
+  airline: string | null;
+  destination: string | null;
+  departureDate: string;
+  status: string;
+  originalCost: number;
+  refundedAmount: number;
+  netCost: number;
+  cnNo: string | null;
+  transferBackDate: string | null;
+  notes: string | null;
 }
 
 export interface TicketAnalyticsData {
   summaryYtd: TicketAnalyticsSummary;
   monthlyTrends: MonthlyTicketTrend[];
   topManpower: TopManpowerTicket[];
+  refundedTickets?: RefundedTicketItem[];
 }
 
 export interface TicketAnalyticsResponse {
