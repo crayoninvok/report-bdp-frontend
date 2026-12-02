@@ -167,29 +167,33 @@ export const PlantParetoProblemSection: React.FC<
   const totalFrequency = pareto?.totalFrequency || 0;
   const records = pareto?.records || [];
 
+  const normalizeComp = (raw?: string | null): string => {
+    if (!raw) return "Others";
+    const s = raw.trim().toLowerCase();
+    if (s.includes("engine")) return "Engine";
+    if (s.includes("hydraul")) return "Hydraulic";
+    if (s.includes("transmi") || s.includes("clutch")) return "Transmission";
+    if (
+      s.includes("undercarriage") ||
+      s.includes("track") ||
+      s.includes("suspension") ||
+      s.includes("axle")
+    )
+      return "Undercarriage";
+    if (s.includes("electr") || s.includes("generator")) return "Electrical";
+    if (s.includes("steering")) return "Steering";
+    if (s.includes("brake") || s.includes("pneumat")) return "Brake";
+    if (s.includes("travel") || s.includes("final drive")) return "Travel Drive";
+    return "Others";
+  };
+
   // Filter records when user clicks a component
   const filteredRecords = selectedCompForDetail
-    ? records.filter((r) => {
-        const norm = (r.component || "").toLowerCase();
-        const sel = selectedCompForDetail.toLowerCase();
-        if (sel === "others") {
-          return (
-            !norm.includes("engine") &&
-            !norm.includes("hydraul") &&
-            !norm.includes("transmi") &&
-            !norm.includes("clutch") &&
-            !norm.includes("undercarriage") &&
-            !norm.includes("track") &&
-            !norm.includes("suspension") &&
-            !norm.includes("axle") &&
-            !norm.includes("electr") &&
-            !norm.includes("steering") &&
-            !norm.includes("brake") &&
-            !norm.includes("travel")
-          );
-        }
-        return norm.includes(sel.slice(0, 5));
-      })
+    ? records.filter(
+        (r) =>
+          normalizeComp(r.component).toLowerCase() ===
+          selectedCompForDetail.toLowerCase()
+      )
     : [];
 
   const topHoursItem = byHours[0];
