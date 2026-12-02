@@ -54,6 +54,7 @@ import {
 import { useNotification } from "../context/NotificationContext";
 import { DailyBreakdownModal, BREAKDOWN_CATEGORIES } from "./DailyBreakdownModal";
 import { PlantParetoProblemSection } from "./PlantParetoProblemSection";
+import { PlantParetoChartsSection } from "./PlantParetoChartsSection";
 
 interface DailyBreakdownReportViewProps {
   onNavigateToMasterUnit?: () => void;
@@ -1051,6 +1052,9 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
                 pareto={breakdownPareto}
                 site={selectedSite}
               />
+
+              {/* Section: Pareto Breakdown by Hours & Frequency Charts (80/20 Cumulative Line) */}
+              <PlantParetoChartsSection pareto={breakdownPareto} />
 
               {/* Top 10 Unit dengan Downtime Tertinggi */}
               <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-5 space-y-4">
