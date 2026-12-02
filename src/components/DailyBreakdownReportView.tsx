@@ -1512,7 +1512,7 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
                   onClick={() => setCurrentPage(1)}
                   disabled={safeCurrentPage === 1}
                   title="Halaman Pertama"
-                  className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white text-slate-700 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white text-slate-700 transition-colors enabled:cursor-pointer disabled:cursor-not-allowed"
                 >
                   <ChevronsLeft className="w-3.5 h-3.5" />
                 </button>
@@ -1521,7 +1521,7 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
                   onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
                   disabled={safeCurrentPage === 1}
                   title="Halaman Sebelumnya"
-                  className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white text-slate-700 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white text-slate-700 transition-colors enabled:cursor-pointer disabled:cursor-not-allowed"
                 >
                   <ChevronLeft className="w-3.5 h-3.5" />
                 </button>
@@ -1563,7 +1563,7 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
                   onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
                   disabled={safeCurrentPage === totalPages}
                   title="Halaman Berikutnya"
-                  className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white text-slate-700 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white text-slate-700 transition-colors enabled:cursor-pointer disabled:cursor-not-allowed"
                 >
                   <ChevronRight className="w-3.5 h-3.5" />
                 </button>
@@ -1572,7 +1572,7 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
                   onClick={() => setCurrentPage(totalPages)}
                   disabled={safeCurrentPage === totalPages}
                   title="Halaman Terakhir"
-                  className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white text-slate-700 transition-colors cursor-pointer disabled:cursor-not-allowed"
+                  className="p-1.5 rounded-lg border border-slate-200 bg-white hover:bg-slate-100 disabled:opacity-40 disabled:hover:bg-white text-slate-700 transition-colors enabled:cursor-pointer disabled:cursor-not-allowed"
                 >
                   <ChevronsRight className="w-3.5 h-3.5" />
                 </button>
