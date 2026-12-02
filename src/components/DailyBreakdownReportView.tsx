@@ -30,6 +30,7 @@ import {
   ChevronsRight,
   Layers,
   Activity,
+  ClipboardList,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -55,6 +56,7 @@ import { useNotification } from "../context/NotificationContext";
 import { DailyBreakdownModal, BREAKDOWN_CATEGORIES } from "./DailyBreakdownModal";
 import { PlantParetoProblemSection } from "./PlantParetoProblemSection";
 import { PlantParetoChartsSection } from "./PlantParetoChartsSection";
+import { PlantPicaTabView } from "./PlantPicaTabView";
 
 interface DailyBreakdownReportViewProps {
   onNavigateToMasterUnit?: () => void;
@@ -93,9 +95,21 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
   const [isRefreshing, setIsRefreshing] = useState<boolean>(false);
 
   // Tab & Pagination States
-  const [activeTab, setActiveTab] = useState<"dashboard" | "table">("dashboard");
+  const [activeTab, setActiveTab] = useState<"dashboard" | "table" | "pica">("dashboard");
+  const [picaTotalCount, setPicaTotalCount] = useState<number>(0);
   const [currentPage, setCurrentPage] = useState<number>(1);
   const [rowsPerPage, setRowsPerPage] = useState<number>(25);
+
+  useEffect(() => {
+    plantService
+      .getPicaList({ site: selectedSite })
+      .then((res) => {
+        if (res.success && res.summary) {
+          setPicaTotalCount(res.summary.total);
+        }
+      })
+      .catch(() => {});
+  }, [selectedSite]);
 
   // Modal States
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
@@ -607,9 +621,9 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
         </div>
       </div>
 
-      {/* 1. 2-Tab Navigation Switcher */}
+      {/* 1. 3-Tab Navigation Switcher */}
       <div className="bg-white rounded-3xl p-2 sm:p-2.5 border border-slate-200/80 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-        <div className="flex items-center gap-1.5 bg-slate-100 p-1 rounded-2xl">
+        <div className="flex flex-wrap items-center gap-1.5 bg-slate-100 p-1 rounded-2xl">
           <button
             type="button"
             onClick={() => setActiveTab("dashboard")}
@@ -643,6 +657,27 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
               {breakdownList.length}
             </span>
           </button>
+          <button
+            type="button"
+            onClick={() => setActiveTab("pica")}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+              activeTab === "pica"
+                ? "bg-white text-slate-900 shadow-sm"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <ClipboardList size={15} className={activeTab === "pica" ? "text-[#312e81]" : "text-slate-400"} />
+            <span>PICA</span>
+            <span
+              className={`px-2 py-0.5 rounded-full text-[10px] font-black ${
+                activeTab === "pica"
+                  ? "bg-indigo-100 text-indigo-800"
+                  : "bg-slate-200 text-slate-700"
+              }`}
+            >
+              {picaTotalCount}
+            </span>
+          </button>
         </div>
 
         <div className="flex flex-wrap items-center gap-2 px-2 text-[11px] font-semibold text-slate-500">
@@ -655,27 +690,32 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
               </strong>
             </span>
           </span>
-          <span className="text-slate-300">•</span>
-          <span>
-            Unit Terdampak: <strong className="text-slate-800">{dashboardAnalytics.uniqueUnitCount} Unit</strong>
-          </span>
-          {hasActiveFilters && (
+          {activeTab !== "pica" && (
             <>
               <span className="text-slate-300">•</span>
-              <button
-                type="button"
-                onClick={handleResetAllFilters}
-                className="text-[#e95623] hover:underline font-bold cursor-pointer"
-              >
-                Reset Semua Filter
-              </button>
+              <span>
+                Unit Terdampak: <strong className="text-slate-800">{dashboardAnalytics.uniqueUnitCount} Unit</strong>
+              </span>
+              {hasActiveFilters && (
+                <>
+                  <span className="text-slate-300">•</span>
+                  <button
+                    type="button"
+                    onClick={handleResetAllFilters}
+                    className="text-[#e95623] hover:underline font-bold cursor-pointer"
+                  >
+                    Reset Semua Filter
+                  </button>
+                </>
+              )}
             </>
           )}
         </div>
       </div>
 
-      {/* 2. Shared Filters & Search Strip */}
-      <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-4">
+      {/* 2. Shared Filters & Search Strip (Dashboard & Data List Tabel) */}
+      {activeTab !== "pica" && (
+        <div className="bg-white rounded-3xl p-4 sm:p-5 border border-slate-200/80 shadow-xs flex flex-wrap items-center justify-between gap-4">
         {/* Left Side: Filter inputs */}
         <div className="flex flex-wrap items-center gap-3">
           {/* Tanggal Picker & Quick Buttons */}
@@ -753,7 +793,8 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
             className="w-full h-9 pl-9 pr-3 rounded-xl border border-slate-200 bg-white text-xs font-medium text-slate-800 focus:outline-hidden focus:ring-2 focus:ring-orange-400"
           />
         </div>
-      </div>
+        </div>
+      )}
 
       {/* ========================================================
           TAB 1: DASHBOARD ANALITIK BREAKDOWN
@@ -1159,7 +1200,7 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
             </>
           )}
         </div>
-      ) : (
+      ) : activeTab === "table" ? (
         /* ========================================================
            TAB 2: DATA LIST TABEL DENGAN PAGINATION
            ======================================================== */
@@ -1485,6 +1526,14 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
             )}
           </div>
         </div>
+      ) : (
+        /* ========================================================
+           TAB 3: PICA (PROBLEM IDENTIFICATION & CORRECTIVE ACTION)
+           ======================================================== */
+        <PlantPicaTabView
+          selectedSite={selectedSite}
+          onSummaryCountChange={setPicaTotalCount}
+        />
       )}
 
       {/* 5. Modal Input / Edit Breakdown */}

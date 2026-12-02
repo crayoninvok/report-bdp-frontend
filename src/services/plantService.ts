@@ -938,6 +938,66 @@ export const plantService = {
       },
       "Gagal menghapus data breakdown"
     ),
+
+  // PICA (Problem Identification & Corrective Action) endpoints
+  getPicaList: async (params?: {
+    site?: string;
+    date?: string;
+    componentGroup?: string;
+    status?: string;
+    search?: string;
+  }): Promise<PlantPicaResponse> => {
+    const query = new URLSearchParams();
+    if (params?.site) query.append("site", params.site);
+    if (params?.date) query.append("date", params.date);
+    if (params?.componentGroup) query.append("componentGroup", params.componentGroup);
+    if (params?.status) query.append("status", params.status);
+    if (params?.search) query.append("search", params.search);
+
+    const qs = query.toString();
+    return requestPlantJson<PlantPicaResponse>(
+      `${API_BASE_URL}/plant/pica${qs ? `?${qs}` : ""}`,
+      { headers: getAuthHeaders() },
+      "Gagal memuat data PICA"
+    );
+  },
+
+  createPicaAction: async (
+    payload: PlantPicaInput
+  ): Promise<{ success: boolean; data: PlantPicaItem; message?: string }> =>
+    requestPlantJson(
+      `${API_BASE_URL}/plant/pica`,
+      {
+        method: "POST",
+        headers: getAuthHeaders(),
+        body: JSON.stringify(payload),
+      },
+      "Gagal menyimpan data PICA"
+    ),
+
+  updatePicaAction: async (
+    id: string,
+    payload: Partial<PlantPicaInput>
+  ): Promise<{ success: boolean; data: PlantPicaItem; message?: string }> =>
+    requestPlantJson(
+      `${API_BASE_URL}/plant/pica/${encodeURIComponent(id)}`,
+      {
+        method: "PUT",
+        headers: getAuthHeaders(),
+        body: JSON.stringify(payload),
+      },
+      "Gagal memperbarui data PICA"
+    ),
+
+  deletePicaAction: async (id: string): Promise<{ success: boolean; message?: string }> =>
+    requestPlantJson(
+      `${API_BASE_URL}/plant/pica/${encodeURIComponent(id)}`,
+      {
+        method: "DELETE",
+        headers: getAuthHeaders(),
+      },
+      "Gagal menghapus data PICA"
+    ),
 };
 
 async function requestPlantJson<T>(
@@ -1565,6 +1625,52 @@ export interface DailyBreakdownInput {
   mechanic?: string;
   supervisor?: string;
   location?: string;
+  status?: string;
+  notes?: string;
+}
+
+export interface PlantPicaItem {
+  id: string;
+  jobSite: string;
+  date: string;
+  componentGroup: string;
+  component: string;
+  problem: string;
+  rootCauseAnalysis?: string | null;
+  immediateAction?: string | null;
+  correctivePreventive?: string | null;
+  responsiblePerson?: string | null;
+  targetDate?: string | null;
+  status: "Not Started" | "In Progress" | "Completed" | string;
+  notes?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface PlantPicaSummary {
+  total: number;
+  open: number;
+  inProgress: number;
+  closed: number;
+}
+
+export interface PlantPicaResponse {
+  success: boolean;
+  data: PlantPicaItem[];
+  summary: PlantPicaSummary;
+}
+
+export interface PlantPicaInput {
+  jobSite?: string;
+  date: string;
+  componentGroup: string;
+  component: string;
+  problem: string;
+  rootCauseAnalysis?: string;
+  immediateAction?: string;
+  correctivePreventive?: string;
+  responsiblePerson?: string;
+  targetDate?: string;
   status?: string;
   notes?: string;
 }
