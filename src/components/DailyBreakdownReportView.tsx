@@ -16,7 +16,6 @@ import {
   Edit2,
   Trash2,
   MapPin,
-  Wrench,
   Truck,
   Check,
   ShieldCheck,
@@ -35,7 +34,6 @@ import {
 import {
   ResponsiveContainer,
   ComposedChart,
-  BarChart,
   Bar,
   Line,
   XAxis,
@@ -187,7 +185,6 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
       string,
       { unitCode: string; unitType: string; count: number; durationHours: number; openCount: number }
     >();
-    const compMap = new Map<string, { component: string; count: number; durationHours: number }>();
 
     let totalHours = 0;
 
@@ -248,15 +245,6 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
       uEntry.count += 1;
       uEntry.durationHours = Math.round((uEntry.durationHours + dur) * 100) / 100;
       if (item.status !== "Close") uEntry.openCount += 1;
-
-      // Component Pareto
-      const compKey = (item.component || "Lainnya").trim() || "Lainnya";
-      if (!compMap.has(compKey)) {
-        compMap.set(compKey, { component: compKey, count: 0, durationHours: 0 });
-      }
-      const cmpEntry = compMap.get(compKey)!;
-      cmpEntry.count += 1;
-      cmpEntry.durationHours = Math.round((cmpEntry.durationHours + dur) * 100) / 100;
     }
 
     const dailyTrend = Array.from(dailyMap.values()).sort((a, b) => a.date.localeCompare(b.date));
@@ -264,9 +252,6 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
     const topUnits = Array.from(unitMap.values())
       .sort((a, b) => b.durationHours - a.durationHours || b.count - a.count)
       .slice(0, 10);
-    const topComponents = Array.from(compMap.values())
-      .sort((a, b) => b.count - a.count || b.durationHours - a.durationHours)
-      .slice(0, 8);
 
     const avgDurationHours =
       breakdownList.length > 0 ? Math.round((totalHours / breakdownList.length) * 100) / 100 : 0;
@@ -281,7 +266,6 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
       dailyTrend,
       categoryBreakdown,
       topUnits,
-      topComponents,
     };
   }, [breakdownList, summary]);
 
@@ -1068,164 +1052,81 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
                 site={selectedSite}
               />
 
-              {/* Chart Row 2: Top 10 Unit Downtime & Pareto Komponen */}
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
-                {/* Top 10 Unit Breakdown Tertinggi */}
-                <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-5 space-y-4">
-                  <div className="flex items-center justify-between gap-2">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <Truck size={16} className="text-[#e95623]" />
-                        <h3 className="text-sm sm:text-base font-black text-slate-900">
-                          Top 10 Unit dengan Downtime Tertinggi
-                        </h3>
-                      </div>
-                      <p className="text-[11px] text-slate-500 mt-0.5">
-                        Klik baris unit untuk langsung melihat rincian perbaikannya di Tab Data List Tabel.
-                      </p>
-                    </div>
-                  </div>
-
-                  <div className="space-y-2.5">
-                    {dashboardAnalytics.topUnits.map((u, idx) => {
-                      const maxDur = dashboardAnalytics.topUnits[0]?.durationHours || 1;
-                      const pct = Math.min(100, Math.round((u.durationHours / maxDur) * 100));
-                      return (
-                        <button
-                          key={u.unitCode}
-                          type="button"
-                          onClick={() => {
-                            setSearchQuery(u.unitCode);
-                            setActiveTab("table");
-                          }}
-                          className="w-full text-left p-2.5 rounded-2xl border border-slate-100 hover:border-orange-300 hover:bg-orange-50/30 transition-all cursor-pointer group"
-                        >
-                          <div className="flex items-center justify-between gap-3 text-xs">
-                            <div className="flex items-center gap-2.5 min-w-0">
-                              <span
-                                className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 ${
-                                  idx === 0
-                                    ? "bg-rose-600 text-white"
-                                    : idx === 1
-                                    ? "bg-orange-500 text-white"
-                                    : idx === 2
-                                    ? "bg-amber-400 text-amber-950"
-                                    : "bg-slate-100 text-slate-600"
-                                }`}
-                              >
-                                {idx + 1}
-                              </span>
-                              <span className="font-black text-slate-900 group-hover:text-[#e95623] transition-colors">
-                                {u.unitCode}
-                              </span>
-                              <span className="text-[11px] font-semibold text-slate-500 truncate">
-                                {u.unitType}
-                              </span>
-                              {u.openCount > 0 && (
-                                <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">
-                                  {u.openCount} Open
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex items-center gap-2 shrink-0">
-                              <span className="text-[11px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
-                                {u.count}x BD
-                              </span>
-                              <span className="font-mono font-black text-[#e95623]">
-                                {u.durationHours.toLocaleString("id-ID")} Jam
-                              </span>
-                            </div>
-                          </div>
-                          <div className="w-full bg-slate-100 rounded-full h-1.5 mt-2 overflow-hidden">
-                            <div
-                              className="bg-linear-to-r from-[#e95623] to-amber-500 h-full rounded-full"
-                              style={{ width: `${pct}%` }}
-                            />
-                          </div>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-
-                {/* Top Komponen Bermasalah */}
-                <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-5 space-y-4">
+              {/* Top 10 Unit dengan Downtime Tertinggi */}
+              <div className="bg-white rounded-3xl border border-slate-200/80 shadow-xs p-5 space-y-4">
+                <div className="flex items-center justify-between gap-2">
                   <div>
                     <div className="flex items-center gap-2">
-                      <Wrench size={16} className="text-[#1e40af]" />
+                      <Truck size={16} className="text-[#e95623]" />
                       <h3 className="text-sm sm:text-base font-black text-slate-900">
-                        Pareto Komponen Breakdown Terbanyak
+                        Top 10 Unit dengan Downtime Tertinggi
                       </h3>
                     </div>
                     <p className="text-[11px] text-slate-500 mt-0.5">
-                      Distribusi komponen yang paling sering mengalami kerusakan beserta total durasi downtime.
+                      Klik baris unit untuk langsung melihat rincian perbaikannya di Tab Data List Tabel.
                     </p>
                   </div>
+                </div>
 
-                  <div className="w-full h-64">
-                    <ResponsiveContainer width="100%" height="100%" minWidth={0}>
-                      <BarChart
-                        data={dashboardAnalytics.topComponents}
-                        layout="vertical"
-                        margin={{ top: 0, right: 20, left: 10, bottom: 0 }}
-                      >
-                        <CartesianGrid strokeDasharray="3 3" stroke="#f1f5f9" horizontal={false} />
-                        <XAxis
-                          type="number"
-                          tick={{ fontSize: 11, fill: "#64748b" }}
-                          axisLine={false}
-                          tickLine={false}
-                        />
-                        <YAxis
-                          dataKey="component"
-                          type="category"
-                          width={100}
-                          tick={{ fontSize: 11, fill: "#334155", fontWeight: 700 }}
-                          axisLine={false}
-                          tickLine={false}
-                        />
-                        <Tooltip
-                          formatter={(value: any, _name: any, props: any) => [
-                            `${value} Insiden (${props?.payload?.durationHours ?? 0} Jam)`,
-                            "Frekuensi",
-                          ]}
-                        />
-                        <Bar
-                          dataKey="count"
-                          fill="#1e40af"
-                          radius={[0, 6, 6, 0]}
-                          maxBarSize={22}
-                          cursor="pointer"
-                          onClick={(data: any) => {
-                            if (data?.component) {
-                              setSearchQuery(data.component);
-                              setActiveTab("table");
-                            }
-                          }}
-                        />
-                      </BarChart>
-                    </ResponsiveContainer>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 pt-1">
-                    {dashboardAnalytics.topComponents.slice(0, 4).map((c) => (
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                  {dashboardAnalytics.topUnits.map((u, idx) => {
+                    const maxDur = dashboardAnalytics.topUnits[0]?.durationHours || 1;
+                    const pct = Math.min(100, Math.round((u.durationHours / maxDur) * 100));
+                    return (
                       <button
-                        key={c.component}
+                        key={u.unitCode}
                         type="button"
                         onClick={() => {
-                          setSearchQuery(c.component);
+                          setSearchQuery(u.unitCode);
                           setActiveTab("table");
                         }}
-                        className="p-2.5 rounded-xl bg-slate-50 hover:bg-blue-50/70 border border-slate-100 hover:border-blue-200 text-left transition-colors cursor-pointer"
+                        className="w-full text-left p-2.5 rounded-2xl border border-slate-100 hover:border-orange-300 hover:bg-orange-50/30 transition-all cursor-pointer group"
                       >
-                        <div className="text-xs font-extrabold text-slate-800 truncate">{c.component}</div>
-                        <div className="text-[11px] text-slate-500 mt-0.5 flex items-center justify-between">
-                          <span>{c.count} Insiden</span>
-                          <span className="font-mono font-bold text-[#e95623]">{c.durationHours}j</span>
+                        <div className="flex items-center justify-between gap-3 text-xs">
+                          <div className="flex items-center gap-2.5 min-w-0">
+                            <span
+                              className={`w-6 h-6 rounded-full flex items-center justify-center text-[10px] font-black shrink-0 ${
+                                idx === 0
+                                  ? "bg-rose-600 text-white"
+                                  : idx === 1
+                                  ? "bg-orange-500 text-white"
+                                  : idx === 2
+                                  ? "bg-amber-400 text-amber-950"
+                                  : "bg-slate-100 text-slate-600"
+                              }`}
+                            >
+                              {idx + 1}
+                            </span>
+                            <span className="font-black text-slate-900 group-hover:text-[#e95623] transition-colors">
+                              {u.unitCode}
+                            </span>
+                            <span className="text-[11px] font-semibold text-slate-500 truncate">
+                              {u.unitType}
+                            </span>
+                            {u.openCount > 0 && (
+                              <span className="px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 text-[10px] font-bold">
+                                {u.openCount} Open
+                              </span>
+                            )}
+                          </div>
+                          <div className="flex items-center gap-2 shrink-0">
+                            <span className="text-[11px] font-bold text-slate-600 bg-slate-100 px-2 py-0.5 rounded-md">
+                              {u.count}x BD
+                            </span>
+                            <span className="font-mono font-black text-[#e95623]">
+                              {u.durationHours.toLocaleString("id-ID")} Jam
+                            </span>
+                          </div>
+                        </div>
+                        <div className="w-full bg-slate-100 rounded-full h-1.5 mt-2 overflow-hidden">
+                          <div
+                            className="bg-linear-to-r from-[#e95623] to-amber-500 h-full rounded-full"
+                            style={{ width: `${pct}%` }}
+                          />
                         </div>
                       </button>
-                    ))}
-                  </div>
+                    );
+                  })}
                 </div>
               </div>
 
