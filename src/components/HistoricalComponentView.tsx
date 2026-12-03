@@ -352,6 +352,48 @@ export const HistoricalComponentView: React.FC<HistoricalComponentViewProps> = (
     return { monitoring, prepare, critical };
   }, [processedItems, selectedSite]);
 
+  // Average Lifetime per Component
+  const avgLifetimeByComponent = useMemo(() => {
+    const groups = new Map<
+      string,
+      { name: string; count: number; totalLifetime: number; totalTarget: number }
+    >();
+
+    for (const it of filteredItems) {
+      const rawName = (it.componentName || "Lainnya").trim();
+      const key = rawName.toUpperCase();
+      const existing = groups.get(key);
+      if (existing) {
+        existing.count += 1;
+        existing.totalLifetime += it.metrics.lifetimeComponent;
+        existing.totalTarget += it.targetLifetime || 0;
+      } else {
+        groups.set(key, {
+          name: rawName,
+          count: 1,
+          totalLifetime: it.metrics.lifetimeComponent,
+          totalTarget: it.targetLifetime || 0,
+        });
+      }
+    }
+
+    return Array.from(groups.values())
+      .map((g) => {
+        const avgLifetime = Math.round(g.totalLifetime / g.count);
+        const avgTarget = Math.round(g.totalTarget / g.count);
+        const usagePercent =
+          avgTarget > 0 ? Math.min(100, Math.round((avgLifetime / avgTarget) * 100)) : 0;
+        return {
+          name: g.name,
+          count: g.count,
+          avgLifetime,
+          avgTarget,
+          usagePercent,
+        };
+      })
+      .sort((a, b) => b.avgLifetime - a.avgLifetime);
+  }, [filteredItems]);
+
   // Filtered Plan Items
   const filteredPlanItems = useMemo(() => {
     return planItems.filter((p) => {
@@ -555,6 +597,91 @@ export const HistoricalComponentView: React.FC<HistoricalComponentViewProps> = (
             <span className="text-xs font-semibold text-rose-500">Unit Komponen</span>
           </div>
         </div>
+      </div>
+
+      {/* 1b. Average Lifetime per Component */}
+      <div className="bg-white border border-slate-200/80 rounded-3xl p-4 sm:p-5 shadow-xs space-y-3.5">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5">
+            <div className="p-2 rounded-xl bg-blue-50 text-blue-600 border border-blue-100">
+              <Clock size={16} />
+            </div>
+            <div>
+              <h2 className="text-sm font-black text-slate-900 tracking-tight">
+                Average Lifetime per Component
+              </h2>
+              <p className="text-[11px] text-slate-500">
+                Rata-rata lifetime terpakai per jenis komponen (HM Unit Terkini &minus; HM Pasang)
+              </p>
+            </div>
+          </div>
+          <span className="px-2.5 py-1 rounded-full text-[11px] font-bold bg-slate-100 text-slate-700 border border-slate-200">
+            {avgLifetimeByComponent.length} Jenis Komponen
+          </span>
+        </div>
+
+        {avgLifetimeByComponent.length === 0 ? (
+          <div className="py-6 text-center text-xs text-slate-400 font-medium bg-slate-50/70 rounded-2xl border border-dashed border-slate-200">
+            Belum ada data komponen untuk menghitung rata-rata lifetime.
+          </div>
+        ) : (
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-6 gap-3">
+            {avgLifetimeByComponent.map((comp) => {
+              const isHighUsage = comp.usagePercent >= 85;
+              const isMidUsage = comp.usagePercent >= 60 && comp.usagePercent < 85;
+              const barCls = isHighUsage
+                ? "bg-rose-500"
+                : isMidUsage
+                ? "bg-amber-500"
+                : "bg-blue-600";
+              return (
+                <button
+                  key={comp.name}
+                  type="button"
+                  onClick={() =>
+                    setSearchQuery((prev) =>
+                      prev.trim().toUpperCase() === comp.name.toUpperCase() ? "" : comp.name
+                    )
+                  }
+                  title={`Klik untuk filter komponen ${comp.name}`}
+                  className={`text-left p-3.5 rounded-2xl border transition-all cursor-pointer flex flex-col justify-between gap-2 ${
+                    searchQuery.trim().toUpperCase() === comp.name.toUpperCase()
+                      ? "bg-blue-50/70 border-blue-300 ring-2 ring-blue-500/20"
+                      : "bg-slate-50/60 hover:bg-white border-slate-200/80 hover:border-slate-300 hover:shadow-xs"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-1.5">
+                    <span className="text-[11px] font-black text-slate-800 leading-tight line-clamp-2">
+                      {comp.name}
+                    </span>
+                    <span className="shrink-0 px-1.5 py-0.5 rounded-md text-[10px] font-bold bg-white text-slate-600 border border-slate-200">
+                      {comp.count}x
+                    </span>
+                  </div>
+
+                  <div>
+                    <div className="flex items-baseline gap-1">
+                      <span className="text-lg font-black text-slate-900 font-mono">
+                        {comp.avgLifetime.toLocaleString("id-ID")}
+                      </span>
+                      <span className="text-[10px] font-bold text-slate-500">Jam</span>
+                    </div>
+                    <div className="w-full h-1.5 bg-slate-200/80 rounded-full overflow-hidden mt-1.5">
+                      <div
+                        className={`h-full rounded-full ${barCls}`}
+                        style={{ width: `${comp.usagePercent}%` }}
+                      />
+                    </div>
+                    <div className="mt-1 flex items-center justify-between text-[10px] text-slate-500 font-medium">
+                      <span>Target: {comp.avgTarget > 0 ? `${comp.avgTarget.toLocaleString("id-ID")}j` : "-"}</span>
+                      <span className="font-bold text-slate-700">{comp.usagePercent}%</span>
+                    </div>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        )}
       </div>
 
       {/* Tabs & Active Population Bar */}
