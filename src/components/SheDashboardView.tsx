@@ -44,6 +44,7 @@ import {
   SheWeeklyTrendItem,
 } from "../services/sheService";
 import { useNotification } from "../context/NotificationContext";
+import { SheHazardBreakdownCharts } from "./SheHazardBreakdownCharts";
 
 // =========================================================================
 // LINEAR REGRESSION TRENDLINE HELPER (y = mx + b)
@@ -147,6 +148,7 @@ export const SheDashboardView: React.FC<SheDashboardViewProps> = ({
     user?.jobSite === "Senyiur" ? "Senyiur" : "MuaraPahu"
   );
   const [data, setData] = useState<SheDashboardData | null>(null);
+  const [allHazards, setAllHazards] = useState<HazardReportItem[]>([]);
   const [recentHazards, setRecentHazards] = useState<HazardReportItem[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -163,6 +165,7 @@ export const SheDashboardView: React.FC<SheDashboardViewProps> = ({
         sheService.getHazards(selectedSite),
       ]);
       setData(dashData);
+      setAllHazards(hazardsList);
       setRecentHazards(hazardsList.slice(0, 5));
     } catch (err: any) {
       showError(err.message || "Gagal memuat data dashboard SHE");
@@ -1033,6 +1036,15 @@ export const SheDashboardView: React.FC<SheDashboardViewProps> = ({
           )}
         </div>
       </div>
+
+      {/* ---------------------------------------------------------
+          3b. Tren Pelaporan Hazard (KTA & TTA) By Department & By Position
+      ---------------------------------------------------------- */}
+      <SheHazardBreakdownCharts
+        hazards={allHazards}
+        timeGranularity={timeGranularity}
+        showTrendline={showTrendline}
+      />
 
       {/* ---------------------------------------------------------
           4. Main Content: Matriks Risiko, Top Area & Temuan Terkini
