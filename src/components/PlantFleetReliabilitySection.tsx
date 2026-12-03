@@ -1075,9 +1075,22 @@ export const PlantFleetReliabilitySection: React.FC<PlantFleetReliabilitySection
             <div className="text-3xl font-black text-slate-900 tracking-tight">
               {rel?.redoPs?.openJobsCount != null ? rel.redoPs.openJobsCount : "-"}
             </div>
-            <span className="text-xs font-semibold text-slate-500">
-              Open Jobs
-            </span>
+            <div className="text-right">
+              <span className="text-xs font-semibold text-slate-500 block">
+                Redo Cases
+              </span>
+              {rel?.redoPs?.redoPercent != null && (
+                <span
+                  className={`text-[10px] font-bold ${
+                    rel.redoPs.redoPercent > (rel.redoPs.targetPercent ?? 10)
+                      ? "text-rose-600"
+                      : "text-emerald-600"
+                  }`}
+                >
+                  {rel.redoPs.redoPercent}% dari PS
+                </span>
+              )}
+            </div>
           </div>
 
           <div className="pt-2 border-t border-slate-100 text-[11px] font-medium text-slate-400 truncate">

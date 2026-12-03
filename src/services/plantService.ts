@@ -1254,6 +1254,8 @@ export interface PlantFleetReliabilityKpis {
   };
   redoPs: {
     openJobsCount: number | null;
+    totalCount?: number;
+    redoPercent?: number | null;
     targetPercent: number;
   };
   pmCompliance: {
@@ -1574,6 +1576,15 @@ export interface DailyBreakdownItem {
   location?: string | null;
   status: "Open" | "Close" | string;
   notes?: string | null;
+  lastPs?: {
+    date: string;
+    serviceType: string;
+    status: string;
+    hm?: number | null;
+    km?: number | null;
+    daysSincePs: number;
+    isRedoPs: boolean;
+  } | null;
   createdAt: string;
   updatedAt: string;
   unit?: {

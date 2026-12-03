@@ -479,6 +479,8 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
       HM: item.hm != null ? item.hm : "-",
       KM: item.km != null ? item.km : "-",
       "Category Breakdown": item.category,
+      "Last PS": item.lastPs ? `${formatIndoDate(item.lastPs.date)} (${item.lastPs.serviceType})` : "-",
+      "Redo PS": item.lastPs?.isRedoPs ? `Ya (${item.lastPs.daysSincePs} hari)` : "Tidak",
       "Start Breakdown": item.startTime || "-",
       "Finish Breakdown": item.finishTime || "-",
       Durasi: item.durationHours != null ? item.durationHours.toFixed(2).replace(".", ",") : "0,00",
@@ -1217,6 +1219,7 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
                   <th className="py-3 px-3 text-right whitespace-nowrap">HM</th>
                   <th className="py-3 px-3 text-right whitespace-nowrap">KM</th>
                   <th className="py-3 px-3 text-center whitespace-nowrap">Category Breakdown</th>
+                  <th className="py-3 px-3 whitespace-nowrap">Last PS</th>
                   <th className="py-3 px-3 text-center whitespace-nowrap">Start Breakdown</th>
                   <th className="py-3 px-3 text-center whitespace-nowrap">Finish Breakdown</th>
                   <th className="py-3 px-3 text-right whitespace-nowrap">Durasi (Jam)</th>
@@ -1233,7 +1236,7 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
               <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
                 {isLoading ? (
                   <tr>
-                    <td colSpan={19} className="py-16 text-center text-slate-400">
+                    <td colSpan={20} className="py-16 text-center text-slate-400">
                       <div className="flex flex-col items-center justify-center gap-2">
                         <div className="w-7 h-7 border-3 border-[#e95623]/20 border-t-[#e95623] rounded-full animate-spin" />
                         <span className="font-bold text-xs text-slate-500">Memuat data Daily Breakdown Report...</span>
@@ -1242,7 +1245,7 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
                   </tr>
                 ) : breakdownList.length === 0 ? (
                   <tr>
-                    <td colSpan={19} className="py-16 text-center text-slate-400">
+                    <td colSpan={20} className="py-16 text-center text-slate-400">
                       <div className="flex flex-col items-center justify-center gap-2 max-w-sm mx-auto">
                         <div className="w-12 h-12 rounded-2xl bg-orange-50 text-[#e95623] flex items-center justify-center border border-orange-200">
                           <AlertTriangle size={24} />
@@ -1319,6 +1322,27 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
                           >
                             {item.category}
                           </span>
+                        </td>
+
+                        {/* Last PS */}
+                        <td className="py-3 px-3 whitespace-nowrap">
+                          {item.lastPs ? (
+                            <div className="flex flex-col gap-0.5">
+                              <span className="font-mono font-bold text-slate-800 text-[11px]">
+                                {formatIndoDate(item.lastPs.date)}
+                              </span>
+                              <span className="text-[10px] text-slate-500 font-medium">
+                                {item.lastPs.serviceType}
+                              </span>
+                              {item.lastPs.isRedoPs && (
+                                <span className="inline-flex items-center w-fit px-1.5 py-0.5 rounded text-[9px] font-black bg-rose-50 text-rose-700 border border-rose-200">
+                                  Redo PS ({item.lastPs.daysSincePs}h)
+                                </span>
+                              )}
+                            </div>
+                          ) : (
+                            <span className="text-slate-400">-</span>
+                          )}
                         </td>
 
                         {/* Start Breakdown */}
