@@ -160,6 +160,14 @@ export const TTA_ITEMS = [
   "Bekerja dalam kondisi tidak fit / mengantuk (fatigue) - TTA",
 ];
 
+export const TTA_FOLLOW_UP_OPTIONS = [
+  "Teguran Lisan",
+  "Teguran Tertulis",
+  "Surat Peringatan 1",
+  "Surat Peringatan 2",
+  "Surat Peringatan 3",
+] as const;
+
 export const HazardReportFormPage: React.FC<HazardReportFormPageProps> = ({
   user,
   onNavigateToList,
@@ -204,8 +212,9 @@ export const HazardReportFormPage: React.FC<HazardReportFormPageProps> = ({
   const [identifikasiBahayaLainnya, setIdentifikasiBahayaLainnya] = useState<string>("");
   const [searchIdentifikasi, setSearchIdentifikasi] = useState<string>("");
 
-  // Tindakan Perbaikan
+  // Tindakan Perbaikan & Follow Up (khusus TTA)
   const [tindakanPerbaikan, setTindakanPerbaikan] = useState<string>("");
+  const [followUp, setFollowUp] = useState<string>("");
 
   // Cloudinary Photos
   const [dokumentasiSebelum, setDokumentasiSebelum] = useState<string>("");
@@ -351,6 +360,7 @@ export const HazardReportFormPage: React.FC<HazardReportFormPageProps> = ({
     setIdentifikasiBahaya(KTA_ITEMS[0]);
     setIdentifikasiBahayaLainnya("");
     setTindakanPerbaikan("");
+    setFollowUp("");
     setDokumentasiSebelum("");
     setDokumentasiSebelumPublicId("");
     setDokumentasiSesudah("");
@@ -377,6 +387,10 @@ export const HazardReportFormPage: React.FC<HazardReportFormPageProps> = ({
     }
     if (!tanggalPelaporan) {
       showError("Harap pilih Tanggal Pelaporan.");
+      return;
+    }
+    if (jenisPelaporan === "TTA" && !followUp) {
+      showError("Harap pilih Follow Up untuk laporan TTA.");
       return;
     }
     if (!dokumentasiSebelum || !dokumentasiSebelum.trim()) {
@@ -434,6 +448,7 @@ export const HazardReportFormPage: React.FC<HazardReportFormPageProps> = ({
         jabatanPelapor: finalJabatan,
         identifikasiBahaya: finalIdentifikasi,
         tindakanPerbaikan: tindakanPerbaikan.trim(),
+        followUp: jenisPelaporan === "TTA" ? followUp : undefined,
         dokumentasiSebelum: dokumentasiSebelum || undefined,
         dokumentasiSesudah: dokumentasiSesudah || undefined,
 
@@ -679,6 +694,9 @@ export const HazardReportFormPage: React.FC<HazardReportFormPageProps> = ({
                     onClick={() => {
                       setJenisPelaporan(j.id);
                       setIdentifikasiBahaya(j.id === "KTA" ? KTA_ITEMS[0] : TTA_ITEMS[0]);
+                      if (j.id !== "TTA") {
+                        setFollowUp("");
+                      }
                     }}
                     className={`p-2.5 rounded-xl sm:rounded-2xl border text-left transition-all cursor-pointer ${
                       jenisPelaporan === j.id
@@ -1265,6 +1283,39 @@ export const HazardReportFormPage: React.FC<HazardReportFormPageProps> = ({
               />
             </div>
           </div>
+
+          {jenisPelaporan === "TTA" && (
+            <div className="pt-2 border-t border-slate-100">
+              <div className="flex items-center justify-between gap-2 mb-2">
+                <label className="text-xs font-bold text-slate-700 block">
+                  FOLLOW UP (KHUSUS TTA) <span className="text-rose-500">*</span>
+                </label>
+                <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-purple-50 text-purple-700 border border-purple-200">
+                  Wajib Dipilih untuk TTA
+                </span>
+              </div>
+              <div className="grid grid-cols-1 sm:grid-cols-3 lg:grid-cols-5 gap-2">
+                {TTA_FOLLOW_UP_OPTIONS.map((opt) => {
+                  const isSelected = followUp === opt;
+                  return (
+                    <button
+                      key={opt}
+                      type="button"
+                      onClick={() => setFollowUp(opt)}
+                      className={`px-3 py-2.5 rounded-xl border text-xs font-bold transition-all text-left flex items-center justify-between gap-2 cursor-pointer ${
+                        isSelected
+                          ? "bg-purple-600 text-white border-purple-600 shadow-sm shadow-purple-600/20"
+                          : "bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200"
+                      }`}
+                    >
+                      <span>{opt}</span>
+                      {isSelected && <Check size={14} className="shrink-0" />}
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
         </div>
 
         {/* =========================================================

@@ -498,7 +498,12 @@ export const HazardReportPdfModal: React.FC<HazardReportPdfModalProps> = ({
                             )}
                           </td>
                           <td className="py-2 px-3 border-r border-slate-200 text-[10px] text-slate-700 leading-snug">
-                            {item.tindakanPerbaikan || item.correctiveAction || "-"}
+                            <div>{item.tindakanPerbaikan || item.correctiveAction || "-"}</div>
+                            {!isKta && item.followUp && (
+                              <div className="mt-1 inline-block px-1.5 py-0.5 rounded text-[8px] font-bold bg-purple-100 text-purple-800 border border-purple-200">
+                                Follow Up: {item.followUp}
+                              </div>
+                            )}
                           </td>
                           <td className="py-2 px-2.5 border-r border-slate-200 text-[10px]">
                             <div className="font-bold text-slate-800">{item.namaPelapor || item.reporterName}</div>

@@ -33,6 +33,7 @@ export interface HazardReportItem {
   jabatanPelaporLainnya?: string;
   identifikasiBahaya?: string;
   tindakanPerbaikan?: string;
+  followUp?: string;
   dokumentasiSebelum?: string;
   dokumentasiSesudah?: string;
 

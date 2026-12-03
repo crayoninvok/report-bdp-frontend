@@ -61,6 +61,7 @@ import { useNotification } from "../context/NotificationContext";
 import {
   KTA_ITEMS,
   TTA_ITEMS,
+  TTA_FOLLOW_UP_OPTIONS,
   DEPARTEMEN_OPTIONS,
   JABATAN_OPTIONS,
 } from "./HazardReportFormPage";
@@ -261,6 +262,7 @@ export const HazardReportView: React.FC<HazardReportViewProps> = ({
     identifikasiBahaya: "",
     rincianBahaya: "",
     tindakanPerbaikan: "",
+    followUp: "",
     statusGForm: "OPEN" as "OPEN" | "CLOSE",
     project: (user?.jobSite === "Senyiur" ? "SENYIUR" : "MUARA PAHU") as "MUARA PAHU" | "SENYIUR",
     dokumentasiSebelum: "",
@@ -442,6 +444,7 @@ export const HazardReportView: React.FC<HazardReportViewProps> = ({
       identifikasiBahaya: KTA_ITEMS[0],
       rincianBahaya: "",
       tindakanPerbaikan: "",
+      followUp: "",
       statusGForm: "OPEN",
       project: (selectedSite === "Senyiur" ? "SENYIUR" : "MUARA PAHU") as "MUARA PAHU" | "SENYIUR",
       dokumentasiSebelum: "",
@@ -518,6 +521,7 @@ export const HazardReportView: React.FC<HazardReportViewProps> = ({
       identifikasiBahaya: rawIdent,
       rincianBahaya: item.rincianBahaya || item.description || "",
       tindakanPerbaikan: item.tindakanPerbaikan || item.correctiveAction || "",
+      followUp: item.followUp || "",
       statusGForm: isClose ? "CLOSE" : "OPEN",
       project: (item.project || (item.jobSite === "Senyiur" ? "SENYIUR" : "MUARA PAHU")) as "MUARA PAHU" | "SENYIUR",
       dokumentasiSebelum: item.dokumentasiSebelum || item.photoUrl || "",
@@ -619,11 +623,17 @@ export const HazardReportView: React.FC<HazardReportViewProps> = ({
       return;
     }
 
+    if (formData.jenisPelaporan === "TTA" && !formData.followUp) {
+      showError("Harap pilih Follow Up untuk laporan TTA.");
+      return;
+    }
+
     try {
       const isClose = formData.statusGForm === "CLOSE";
       const legacyStatus: HazardStatus = isClose ? "Closed" : "Open";
       const payload: Partial<HazardReportItem> = {
         ...formData,
+        followUp: formData.jenisPelaporan === "TTA" ? formData.followUp : "",
         namaPelapor: itemToEdit
           ? (itemToEdit.namaPelapor || itemToEdit.reporterName || formData.namaPelapor)
           : (formData.namaPelapor || "").trim(),
@@ -723,6 +733,7 @@ export const HazardReportView: React.FC<HazardReportViewProps> = ({
       "Jabatan Pelapor": h.jabatanPelapor || "-",
       "Penanggung Jawab Area": h.penanggungJawabArea || h.picDept || h.picName || "PLANT",
       "Tindakan Perbaikan": h.tindakanPerbaikan || h.correctiveAction || "-",
+      "Follow Up (TTA)": h.followUp || "-",
       Status: h.statusGForm || (h.status === "Closed" ? "CLOSE" : "OPEN"),
       "Dokumentasi Sebelum (Foto Temuan)": h.dokumentasiSebelum || h.photoUrl || "-",
       "Dokumentasi Sesudah (Foto Selesai)": h.dokumentasiSesudah || h.evidenceUrl || "-",
@@ -1236,6 +1247,11 @@ export const HazardReportView: React.FC<HazardReportViewProps> = ({
                       </td>
                       <td className="py-3 px-3 text-slate-700 text-[11px] leading-relaxed">
                         <span className="line-clamp-3">{item.tindakanPerbaikan || item.correctiveAction || "-"}</span>
+                        {!isKta && item.followUp && (
+                          <span className="inline-block mt-1 px-2 py-0.5 rounded-md text-[10px] font-bold bg-purple-50 text-purple-700 border border-purple-200">
+                            Follow Up: {item.followUp}
+                          </span>
+                        )}
                       </td>
 
                       {/* Foto Bukti Column (Cloudinary Pre & Post) */}
@@ -1591,6 +1607,7 @@ export const HazardReportView: React.FC<HazardReportViewProps> = ({
                         category: nextJenis === "KTA" ? "Unsafe Condition" : "Unsafe Action",
                         identifikasiBahaya: nextList[0],
                         title: nextList[0],
+                        followUp: nextJenis === "TTA" ? formData.followUp : "",
                       });
                     }}
                     className="w-full text-xs px-3 py-2 rounded-xl border border-slate-300 font-bold bg-white focus:outline-hidden focus:ring-2 focus:ring-[#e95623]/40"
@@ -1768,6 +1785,34 @@ export const HazardReportView: React.FC<HazardReportViewProps> = ({
                 />
               </div>
 
+              {formData.jenisPelaporan === "TTA" && (
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1.5">
+                    Follow Up (Khusus TTA) <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {TTA_FOLLOW_UP_OPTIONS.map((opt) => {
+                      const isSelected = formData.followUp === opt;
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => setFormData({ ...formData, followUp: opt })}
+                          className={`px-3 py-2 rounded-xl border text-xs font-bold transition-all text-left flex items-center justify-between gap-2 cursor-pointer ${
+                            isSelected
+                              ? "bg-purple-600 text-white border-purple-600 shadow-sm"
+                              : "bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200"
+                          }`}
+                        >
+                          <span>{opt}</span>
+                          {isSelected && <CheckCircle2 size={14} className="shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
               {/* Tindakan Perbaikan */}
               <div>
                 <label className="text-xs font-bold text-slate-700 block mb-1">
@@ -1787,6 +1832,34 @@ export const HazardReportView: React.FC<HazardReportViewProps> = ({
                   className="w-full text-xs p-3 rounded-xl border border-slate-300 leading-relaxed font-medium focus:outline-hidden focus:ring-2 focus:ring-[#e95623]/40"
                 />
               </div>
+
+              {formData.jenisPelaporan === "TTA" && (
+                <div>
+                  <label className="text-xs font-bold text-slate-700 block mb-1.5">
+                    Follow Up (Khusus TTA) <span className="text-rose-500">*</span>
+                  </label>
+                  <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                    {TTA_FOLLOW_UP_OPTIONS.map((opt) => {
+                      const isSelected = formData.followUp === opt;
+                      return (
+                        <button
+                          key={opt}
+                          type="button"
+                          onClick={() => setFormData({ ...formData, followUp: opt })}
+                          className={`px-3 py-2 rounded-xl border text-xs font-bold transition-all text-left flex items-center justify-between gap-2 cursor-pointer ${
+                            isSelected
+                              ? "bg-purple-600 text-white border-purple-600 shadow-sm"
+                              : "bg-slate-50 hover:bg-slate-100 text-slate-700 border-slate-200"
+                          }`}
+                        >
+                          <span>{opt}</span>
+                          {isSelected && <CheckCircle2 size={14} className="shrink-0" />}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
 
               {/* ---------------------------------------------------------
                   Cloudinary Photo Upload Section
@@ -2367,6 +2440,16 @@ export const HazardReportView: React.FC<HazardReportViewProps> = ({
                   {detailItem.tindakanPerbaikan || detailItem.correctiveAction || "-"}
                 </p>
               </div>
+
+              {/* Follow Up (Khusus TTA) */}
+              {(detailItem.jenisPelaporan || (detailItem.category === "Unsafe Action" ? "TTA" : "KTA")) === "TTA" && detailItem.followUp && (
+                <div>
+                  <span className="text-slate-500 block text-[10px] font-bold uppercase mb-1">Follow Up (TTA)</span>
+                  <div className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-purple-50 text-purple-800 border border-purple-200 text-xs font-bold">
+                    {detailItem.followUp}
+                  </div>
+                </div>
+              )}
 
               {/* Foto Dokumentasi Section in Detail Modal */}
               <div className="pt-2 border-t border-slate-200">
