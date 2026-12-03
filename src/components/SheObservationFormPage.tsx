@@ -574,7 +574,7 @@ export const SheObservationFormPage: React.FC<SheObservationFormPageProps> = ({
   return (
     <div className="w-full max-w-4xl mx-auto py-6 sm:py-8 px-3 sm:px-6 space-y-6">
       {/* HEADER BANNER */}
-      <div className="bg-gradient-to-r from-slate-900 via-slate-800 to-slate-900 rounded-3xl p-5 sm:p-8 text-white shadow-xl relative overflow-hidden">
+      <div className="bg-linear-to-r from-slate-900 via-slate-800 to-slate-900 rounded-3xl p-5 sm:p-8 text-white shadow-xl relative overflow-hidden">
         <div className="absolute right-0 top-0 w-80 h-80 bg-[#e95623]/10 rounded-full blur-3xl pointer-events-none" />
         <div className="relative z-10 flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
           <div className="space-y-1.5">
@@ -678,7 +678,7 @@ export const SheObservationFormPage: React.FC<SheObservationFormPageProps> = ({
                   }}
                   onFocus={() => setIsObserverDropdownOpen(true)}
                   placeholder="Ketik nama atau pilih dari daftar karyawan..."
-                  className="w-full px-3.5 py-2.5 text-xs font-bold rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:ring-2 focus:ring-[#e95623]/20 transition-all outline-none"
+                  className="w-full px-3.5 py-2.5 text-xs font-bold rounded-2xl border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-2 focus:ring-[#e95623]/30 transition-all"
                 />
                 <Search size={14} className="absolute right-3.5 top-3 text-slate-400 pointer-events-none" />
               </div>
@@ -726,7 +726,7 @@ export const SheObservationFormPage: React.FC<SheObservationFormPageProps> = ({
                 value={nikObserver}
                 onChange={(e) => setNikObserver(e.target.value)}
                 placeholder="Contoh: 20240101"
-                className="w-full px-3.5 py-2.5 text-xs font-bold font-mono rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:ring-2 focus:ring-[#e95623]/20 transition-all outline-none"
+                className="w-full px-3.5 py-2.5 text-xs font-bold font-mono rounded-2xl border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-2 focus:ring-[#e95623]/30 transition-all"
               />
             </div>
           </div>
@@ -748,7 +748,7 @@ export const SheObservationFormPage: React.FC<SheObservationFormPageProps> = ({
                 }}
                 onFocus={() => setIsObservedDropdownOpen(true)}
                 placeholder="Ketik nama karyawan atau operator/mekanik yang diobservasi..."
-                className="w-full px-3.5 py-2.5 text-xs font-bold rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:ring-2 focus:ring-[#e95623]/20 transition-all outline-none"
+                className="w-full px-3.5 py-2.5 text-xs font-bold rounded-2xl border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-2 focus:ring-[#e95623]/30 transition-all"
               />
               <Search size={14} className="absolute right-3.5 top-3 text-slate-400 pointer-events-none" />
             </div>
@@ -811,7 +811,7 @@ export const SheObservationFormPage: React.FC<SheObservationFormPageProps> = ({
                 value={judulObservasi}
                 onChange={(e) => setJudulObservasi(e.target.value)}
                 placeholder="Contoh: Pemeriksaan Tekanan Tyre Volvo FH16, Pengelasan Frame Chasis, Refueling Solar..."
-                className="w-full px-3.5 py-2.5 text-xs font-bold rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:ring-2 focus:ring-[#e95623]/20 transition-all outline-none"
+                className="w-full px-3.5 py-2.5 text-xs font-bold rounded-2xl border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-2 focus:ring-[#e95623]/30 transition-all"
               />
             </div>
 
@@ -827,7 +827,7 @@ export const SheObservationFormPage: React.FC<SheObservationFormPageProps> = ({
                     required
                     value={tanggalObservasi}
                     onChange={(e) => setTanggalObservasi(e.target.value)}
-                    className="w-full px-3.5 py-2.5 text-xs font-bold rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:ring-2 focus:ring-[#e95623]/20 transition-all outline-none"
+                    className="w-full px-3.5 py-2.5 text-xs font-bold rounded-2xl border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-2 focus:ring-[#e95623]/30 transition-all"
                   />
                   <Calendar size={14} className="absolute right-3.5 top-3 text-slate-400 pointer-events-none" />
                 </div>
@@ -925,7 +925,7 @@ export const SheObservationFormPage: React.FC<SheObservationFormPageProps> = ({
                 value={detailLokasi}
                 onChange={(e) => setDetailLokasi(e.target.value)}
                 placeholder="Contoh: Sisi Selatan Stockpile, Bay 03 Workshop, Ramp Km 12..."
-                className="w-full px-3.5 py-2.5 text-xs font-bold rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:ring-2 focus:ring-[#e95623]/20 transition-all outline-none"
+                className="w-full px-3.5 py-2.5 text-xs font-bold rounded-2xl border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-2 focus:ring-[#e95623]/30 transition-all"
               />
             </div>
 
@@ -976,7 +976,7 @@ export const SheObservationFormPage: React.FC<SheObservationFormPageProps> = ({
                     value={penanggungJawabCustom}
                     onChange={(e) => setPenanggungJawabCustom(e.target.value)}
                     placeholder="Sebutkan penanggung jawab area..."
-                    className="w-full px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-300 bg-white focus:border-[#e95623] focus:ring-2 focus:ring-[#e95623]/20 outline-none"
+                    className="w-full px-3.5 py-2 text-xs font-bold rounded-xl border border-slate-300 bg-white focus:outline-hidden focus:ring-2 focus:ring-[#e95623]/30"
                   />
                 </div>
               )}
@@ -1127,7 +1127,7 @@ export const SheObservationFormPage: React.FC<SheObservationFormPageProps> = ({
                             value={currentEval.custom}
                             onChange={(e) => setItemCustomText(item.key, e.target.value)}
                             placeholder="Tuliskan catatan khusus..."
-                            className="w-full px-3 py-1.5 text-xs font-bold rounded-xl border border-slate-300 bg-white focus:border-[#e95623] outline-none"
+                            className="w-full px-3 py-1.5 text-xs font-bold rounded-xl border border-slate-300 bg-white focus:outline-hidden focus:ring-2 focus:ring-[#e95623]/30"
                           />
                         </div>
                       )}
@@ -1173,7 +1173,7 @@ export const SheObservationFormPage: React.FC<SheObservationFormPageProps> = ({
                   value={saranObserver}
                   onChange={(e) => setSaranObserver(e.target.value)}
                   placeholder="Tuliskan saran perbaikan / intervensi positif yang Anda sampaikan..."
-                  className="w-full px-3.5 py-2.5 text-xs font-bold rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:ring-2 focus:ring-[#e95623]/20 transition-all outline-none resize-none"
+                  className="w-full px-3.5 py-2.5 text-xs font-bold rounded-2xl border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-2 focus:ring-[#e95623]/30 transition-all resize-none"
                 />
               </div>
 
@@ -1186,7 +1186,7 @@ export const SheObservationFormPage: React.FC<SheObservationFormPageProps> = ({
                   value={feedbackObjek}
                   onChange={(e) => setFeedbackObjek(e.target.value)}
                   placeholder="Tanggapan atau respon dari karyawan yang diobservasi..."
-                  className="w-full px-3.5 py-2.5 text-xs font-bold rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:ring-2 focus:ring-[#e95623]/20 transition-all outline-none resize-none"
+                  className="w-full px-3.5 py-2.5 text-xs font-bold rounded-2xl border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-2 focus:ring-[#e95623]/30 transition-all resize-none"
                 />
               </div>
 
@@ -1199,7 +1199,7 @@ export const SheObservationFormPage: React.FC<SheObservationFormPageProps> = ({
                   value={kesepakatan}
                   onChange={(e) => setKesepakatan(e.target.value)}
                   placeholder="Komitmen tindakan aman yang disepakati kedua belah pihak..."
-                  className="w-full px-3.5 py-2.5 text-xs font-bold rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:ring-2 focus:ring-[#e95623]/20 transition-all outline-none resize-none"
+                  className="w-full px-3.5 py-2.5 text-xs font-bold rounded-2xl border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-2 focus:ring-[#e95623]/30 transition-all resize-none"
                 />
               </div>
             </div>
@@ -1215,7 +1215,7 @@ export const SheObservationFormPage: React.FC<SheObservationFormPageProps> = ({
                   value={catatanObservasi}
                   onChange={(e) => setCatatanObservasi(e.target.value)}
                   placeholder="Catatan tambahan mengenai kondisi cuaca, lingkungan, atau unit..."
-                  className="w-full px-3.5 py-2.5 text-xs font-bold rounded-2xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:ring-2 focus:ring-[#e95623]/20 transition-all outline-none resize-none"
+                  className="w-full px-3.5 py-2.5 text-xs font-bold rounded-2xl border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-2 focus:ring-[#e95623]/30 transition-all resize-none"
                 />
               </div>
             </div>
