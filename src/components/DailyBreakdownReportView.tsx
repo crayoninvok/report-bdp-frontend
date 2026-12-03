@@ -31,6 +31,7 @@ import {
   Layers,
   Activity,
   ClipboardList,
+  Printer,
 } from "lucide-react";
 import {
   ResponsiveContainer,
@@ -57,6 +58,7 @@ import { DailyBreakdownModal, BREAKDOWN_CATEGORIES } from "./DailyBreakdownModal
 import { PlantParetoProblemSection } from "./PlantParetoProblemSection";
 import { PlantParetoChartsSection } from "./PlantParetoChartsSection";
 import { PlantPicaTabView } from "./PlantPicaTabView";
+import { DailyBreakdownPrintModal } from "./DailyBreakdownPrintModal";
 
 interface DailyBreakdownReportViewProps {
   onNavigateToMasterUnit?: () => void;
@@ -113,6 +115,7 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
 
   // Modal States
   const [isModalOpen, setIsModalOpen] = useState<boolean>(false);
+  const [itemToPrint, setItemToPrint] = useState<DailyBreakdownItem | null>(null);
   const [itemToEdit, setItemToEdit] = useState<DailyBreakdownItem | null>(null);
 
   // Load Breakdown Data
@@ -1230,7 +1233,7 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
                   <th className="py-3 px-3 whitespace-nowrap">Supervisor</th>
                   <th className="py-3 px-3 whitespace-nowrap">Location</th>
                   <th className="py-3 px-3 text-center whitespace-nowrap">Status</th>
-                  <th className="py-3 px-3 text-center w-20">Aksi</th>
+                  <th className="py-3 px-3 text-center w-28">Aksi</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-slate-100 font-medium text-slate-700">
@@ -1414,6 +1417,14 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
                           <div className="flex items-center justify-center gap-1 opacity-70 group-hover:opacity-100 transition-opacity">
                             <button
                               type="button"
+                              onClick={() => setItemToPrint(item)}
+                              title="Cetak Work Order (WO)"
+                              className="h-7 w-7 rounded-lg flex items-center justify-center text-blue-600 hover:text-blue-800 hover:bg-blue-50 transition-colors cursor-pointer"
+                            >
+                              <Printer size={13} />
+                            </button>
+                            <button
+                              type="button"
                               onClick={() => {
                                 setItemToEdit(item);
                                 setIsModalOpen(true);
@@ -1579,6 +1590,13 @@ export const DailyBreakdownReportView: React.FC<DailyBreakdownReportViewProps> =
         itemToEdit={itemToEdit}
         defaultSite={selectedSite}
         masterUnits={masterUnits}
+      />
+
+      {/* 6. Modal Print Work Order (WO) */}
+      <DailyBreakdownPrintModal
+        key={itemToPrint?.id || "closed"}
+        item={itemToPrint}
+        onClose={() => setItemToPrint(null)}
       />
     </div>
   );
