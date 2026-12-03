@@ -411,7 +411,7 @@ export const HistoricalComponentView: React.FC<HistoricalComponentViewProps> = (
   };
 
   return (
-    <div className="p-4 sm:p-6 lg:p-8 max-w-7xl mx-auto space-y-6 animate-in fade-in duration-300">
+    <div className="p-3 sm:p-5 lg:p-6 w-full max-w-[1920px] mx-auto space-y-6 animate-in fade-in duration-300 pb-24">
       {/* 0. Hero Section Header matching Periodic Service & Oil Analysis */}
       <div className="relative rounded-3xl overflow-hidden border border-slate-800 shadow-xl">
         <div
@@ -558,7 +558,7 @@ export const HistoricalComponentView: React.FC<HistoricalComponentViewProps> = (
       </div>
 
       {/* Tabs & Active Population Bar */}
-      <div className="bg-white border border-slate-200 rounded-2xl shadow-xs overflow-hidden">
+      <div className="bg-white border border-slate-200/80 rounded-3xl shadow-xs overflow-hidden">
         <div className="px-6 pt-3 flex flex-col sm:flex-row sm:items-center justify-between border-b border-slate-100 gap-3">
           {/* Navigation Tabs */}
           <div className="flex items-center gap-6">
