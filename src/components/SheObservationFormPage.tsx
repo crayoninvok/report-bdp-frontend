@@ -29,6 +29,9 @@ import {
   Wrench,
   MessageSquare,
   CheckSquare,
+  ZoomIn,
+  Trash2,
+  Loader2,
 } from "lucide-react";
 import {
   sheObservationService,
@@ -45,6 +48,11 @@ import {
   SheObservationItem,
 } from "../services/sheObservationService";
 import { manpowerService, MasterManpowerItem } from "../services/manpowerService";
+import {
+  uploadHazardPhoto,
+  getCloudinaryThumbnail,
+  getCloudinaryFullPreview,
+} from "../services/cloudinaryService";
 import { useNotification } from "../context/NotificationContext";
 
 interface SheObservationFormPageProps {
@@ -103,9 +111,10 @@ export const SheObservationFormPage: React.FC<SheObservationFormPageProps> = ({
   const [kesepakatan, setKesepakatan] = useState("");
   const [catatanObservasi, setCatatanObservasi] = useState("");
 
-  // Foto / Dokumentasi (Drawing / Image, max 10MB)
+  // Foto / Dokumentasi (Cloudinary, max 10MB)
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Manpower Autocomplete for Observer
@@ -235,13 +244,13 @@ export const SheObservationFormPage: React.FC<SheObservationFormPageProps> = ({
     showSuccess("Seluruh 29 kriteria observasi telah ditandai AMAN.");
   };
 
-  // Handle Photo File Upload
+  // Handle Photo File Upload (Cloudinary - matching Hazard Report)
   const handlePhotoChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
 
     if (!file.type.startsWith("image/")) {
-      showError("Mohon pilih file gambar atau dokumen drawing (JPG, PNG, WebP)");
+      showError("Mohon pilih file gambar (JPG, PNG, WebP)");
       return;
     }
 
@@ -250,36 +259,19 @@ export const SheObservationFormPage: React.FC<SheObservationFormPageProps> = ({
       return;
     }
 
-    setIsUploadingPhoto(true);
-
-    const reader = new FileReader();
-    reader.onload = async (event) => {
-      const base64 = event.target?.result as string;
-      setPhotoPreview(base64);
-
-      try {
-        const formData = new FormData();
-        formData.append("file", file);
-        formData.append("folder", "observations");
-
-        const res = await fetch("/api/she/upload", {
-          method: "POST",
-          body: formData,
-        });
-
-        if (res.ok) {
-          const json = await res.json();
-          if (json.url) {
-            setPhotoPreview(json.url);
-          }
-        }
-      } catch (err) {
-        console.warn("Upload to /api/she/upload failed, keeping base64 preview", err);
-      } finally {
-        setIsUploadingPhoto(false);
+    try {
+      setIsUploadingPhoto(true);
+      const res = await uploadHazardPhoto(file, "bdp-reportapp/hse-folder");
+      if (res.secure_url) {
+        setPhotoPreview(res.secure_url);
+        showSuccess("Foto dokumentasi observasi berhasil diunggah ke Cloudinary.");
       }
-    };
-    reader.readAsDataURL(file);
+    } catch (err: any) {
+      showError(err?.message || "Gagal mengunggah foto ke Cloudinary.");
+    } finally {
+      setIsUploadingPhoto(false);
+      e.target.value = "";
+    }
   };
 
   const handleRemovePhoto = () => {
@@ -305,6 +297,15 @@ export const SheObservationFormPage: React.FC<SheObservationFormPageProps> = ({
 
     if (!namaObserved.trim()) {
       showError("Nama Karyawan yang di Observasi wajib diisi!");
+      return;
+    }
+
+    if (!photoPreview || !photoPreview.trim()) {
+      showError("Dokumentasi Foto Observasi wajib diisi / diunggah.");
+      const photoSection = document.getElementById("section-dokumentasi-observasi");
+      if (photoSection) {
+        photoSection.scrollIntoView({ behavior: "smooth", block: "center" });
+      }
       return;
     }
 
@@ -1203,69 +1204,14 @@ export const SheObservationFormPage: React.FC<SheObservationFormPageProps> = ({
               </div>
             </div>
 
-            {/* Right Column: Dokumentasi Observasi & Catatan Tambahan */}
+            {/* Right Column: Catatan Tambahan */}
             <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-black text-slate-700 mb-1">
-                  Dokumentasi Observasi (Drawing atau Image, Maks. 10 MB)
-                </label>
-
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  onChange={handlePhotoChange}
-                  className="hidden"
-                />
-
-                {photoPreview ? (
-                  <div className="relative rounded-2xl overflow-hidden border border-slate-200 bg-slate-900 group aspect-video flex items-center justify-center">
-                    <img
-                      src={photoPreview}
-                      alt="Dokumentasi Observasi"
-                      className="max-h-full max-w-full object-contain"
-                    />
-                    <button
-                      type="button"
-                      onClick={handleRemovePhoto}
-                      className="absolute top-2 right-2 p-1.5 rounded-full bg-rose-600 text-white hover:bg-rose-700 transition-colors shadow-md cursor-pointer"
-                    >
-                      <X size={14} />
-                    </button>
-                    {isUploadingPhoto && (
-                      <div className="absolute inset-0 bg-black/60 flex items-center justify-center text-white text-xs font-bold gap-2">
-                        <RefreshCw size={16} className="animate-spin text-[#e95623]" />
-                        <span>Mengunggah dokumen foto...</span>
-                      </div>
-                    )}
-                  </div>
-                ) : (
-                  <div
-                    onClick={() => fileInputRef.current?.click()}
-                    className="rounded-2xl border-2 border-dashed border-slate-300 hover:border-[#e95623] bg-slate-50 hover:bg-orange-50/20 p-5 text-center cursor-pointer transition-colors aspect-video flex flex-col items-center justify-center gap-2"
-                  >
-                    <div className="w-10 h-10 rounded-2xl bg-white shadow-2xs border border-slate-200 flex items-center justify-center text-slate-400 group-hover:text-[#e95623]">
-                      <UploadCloud size={20} />
-                    </div>
-                    <div>
-                      <span className="text-xs font-black text-slate-800 block">
-                        Ambil Foto Kamera / Unggah Gambar
-                      </span>
-                      <span className="text-[10px] text-slate-400">
-                        Format Drawing atau Gambar (Maksimal 10 MB)
-                      </span>
-                    </div>
-                  </div>
-                )}
-              </div>
-
               <div>
                 <label className="block text-xs font-black text-slate-700 mb-1">
                   Catatan Observasi Tambahan (Opsional)
                 </label>
                 <textarea
-                  rows={2}
+                  rows={5}
                   value={catatanObservasi}
                   onChange={(e) => setCatatanObservasi(e.target.value)}
                   placeholder="Catatan tambahan mengenai kondisi cuaca, lingkungan, atau unit..."
@@ -1273,6 +1219,135 @@ export const SheObservationFormPage: React.FC<SheObservationFormPageProps> = ({
                 />
               </div>
             </div>
+          </div>
+        </div>
+
+        {/* =========================================================
+            SECTION 10: DOKUMENTASI FOTO BUKTI (CLOUDINARY) - matching Hazard Report
+        ========================================================== */}
+        <div
+          id="section-dokumentasi-observasi"
+          className="bg-white rounded-3xl border border-slate-200/90 shadow-2xs p-4 sm:p-6 space-y-4"
+        >
+          <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-3 border-b border-slate-100">
+            <div className="flex items-center gap-2.5">
+              <div className="w-7 h-7 rounded-xl bg-[#e95623] text-white flex items-center justify-center font-black text-xs shrink-0">
+                10
+              </div>
+              <div>
+                <div className="flex items-center gap-1.5">
+                  <h3 className="text-xs sm:text-sm font-extrabold text-slate-900 uppercase tracking-wide">
+                    DOKUMENTASI FOTO BUKTI (CLOUDINARY)
+                  </h3>
+                  <span className="text-rose-500 font-black text-sm">*</span>
+                </div>
+                <p className="text-[10px] sm:text-[11px] text-slate-400 leading-tight">
+                  Foto bukti aktivitas / kondisi observasi di lapangan (<span className="text-rose-600 font-semibold">wajib</span>).
+                </p>
+              </div>
+            </div>
+
+            <span className="text-[9.5px] sm:text-[10px] font-bold text-slate-500 bg-slate-100 px-2.5 py-1 rounded-full border border-slate-200 self-start sm:self-auto">
+              Folder: <code className="text-[#e95623] font-bold">bdp-reportapp/hse-folder</code>
+            </span>
+          </div>
+
+          <div
+            className={`p-3 sm:p-4 rounded-2xl border space-y-2.5 transition-all ${
+              !photoPreview
+                ? "bg-rose-50/30 border-rose-200/80"
+                : "bg-slate-50/70 border-slate-200"
+            }`}
+          >
+            <div className="flex items-center justify-between">
+              <div className="flex items-center gap-1.5">
+                <span className="text-xs font-bold text-slate-800">
+                  DOKUMENTASI FOTO OBSERVASI
+                </span>
+                <span className="text-rose-500 font-black text-sm">*</span>
+              </div>
+              {photoPreview ? (
+                <span className="text-[9px] font-black text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full flex items-center gap-1">
+                  <CheckCircle2 size={10} /> Cloudinary OK
+                </span>
+              ) : (
+                <span className="text-[9px] font-black text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full">
+                  Wajib Diisi *
+                </span>
+              )}
+            </div>
+
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              onChange={handlePhotoChange}
+              className="hidden"
+            />
+
+            {photoPreview ? (
+              <div className="space-y-2">
+                <div className="relative group rounded-xl overflow-hidden border border-slate-200 h-44 sm:h-52 bg-slate-900 flex items-center justify-center">
+                  <img
+                    src={getCloudinaryThumbnail(photoPreview, 600, 400)}
+                    alt="Dokumentasi Observasi"
+                    className="w-full h-full object-contain group-hover:scale-105 transition-transform"
+                  />
+                  <div className="absolute inset-x-0 bottom-0 p-2 bg-linear-to-t from-black/80 via-black/40 to-transparent sm:inset-0 sm:bg-black/40 sm:opacity-0 sm:group-hover:opacity-100 flex items-center justify-center gap-2 transition-opacity">
+                    <button
+                      type="button"
+                      onClick={() => setLightboxUrl(photoPreview)}
+                      className="px-2.5 py-1 rounded bg-white text-slate-800 text-[10px] font-bold flex items-center gap-1 cursor-pointer shadow-xs"
+                    >
+                      <ZoomIn size={12} /> Lihat
+                    </button>
+                    <button
+                      type="button"
+                      onClick={handleRemovePhoto}
+                      className="px-2.5 py-1 rounded bg-rose-600 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer shadow-xs"
+                    >
+                      <Trash2 size={12} /> Hapus
+                    </button>
+                  </div>
+                </div>
+                <a
+                  href={photoPreview}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-[10px] text-[#e95623] hover:underline font-bold flex items-center gap-1 justify-center"
+                >
+                  <ExternalLink size={10} /> Buka Foto Asli di Cloudinary
+                </a>
+              </div>
+            ) : (
+              <button
+                type="button"
+                disabled={isUploadingPhoto}
+                onClick={() => fileInputRef.current?.click()}
+                className="w-full h-32 sm:h-36 border-2 border-dashed border-slate-300 hover:border-[#e95623] rounded-2xl flex flex-col items-center justify-center gap-1.5 bg-white hover:bg-orange-50/20 transition-all cursor-pointer disabled:opacity-60"
+              >
+                {isUploadingPhoto ? (
+                  <>
+                    <Loader2 size={22} className="text-[#e95623] animate-spin" />
+                    <span className="text-xs font-bold text-[#e95623]">
+                      Mengunggah ke Cloudinary...
+                    </span>
+                  </>
+                ) : (
+                  <>
+                    <div className="w-9 h-9 rounded-full bg-orange-100 text-[#e95623] flex items-center justify-center">
+                      <Camera size={18} />
+                    </div>
+                    <span className="text-xs font-bold text-slate-700">
+                      Ambil / Unggah Foto Observasi
+                    </span>
+                    <span className="text-[10px] text-slate-400">
+                      Format JPG, PNG, WebP (Maks 10MB)
+                    </span>
+                  </>
+                )}
+              </button>
+            )}
           </div>
         </div>
 
@@ -1316,6 +1391,30 @@ export const SheObservationFormPage: React.FC<SheObservationFormPageProps> = ({
           </div>
         </div>
       </form>
+
+      {/* Lightbox Zoom Preview Modal */}
+      {lightboxUrl && (
+        <div
+          className="fixed inset-0 z-50 bg-black/85 backdrop-blur-xs flex items-center justify-center p-4"
+          onClick={() => setLightboxUrl(null)}
+        >
+          <div className="relative max-w-4xl max-h-[90vh] w-full flex flex-col items-center">
+            <button
+              type="button"
+              onClick={() => setLightboxUrl(null)}
+              className="absolute -top-10 right-0 text-white hover:text-orange-400 flex items-center gap-1 text-xs font-bold cursor-pointer"
+            >
+              <X size={18} /> Tutup Preview
+            </button>
+            <img
+              src={getCloudinaryFullPreview(lightboxUrl)}
+              alt="Full Size Preview"
+              className="max-h-[85vh] max-w-full rounded-2xl shadow-2xl object-contain"
+              onClick={(e) => e.stopPropagation()}
+            />
+          </div>
+        </div>
+      )}
     </div>
   );
 };
