@@ -155,6 +155,22 @@ export const SheHazardBreakdownCharts: React.FC<SheHazardBreakdownChartsProps> =
   showTrendline,
 }) => {
   const [posMode, setPosMode] = useState<"all" | "latest">("all");
+  const [selectedDept, setSelectedDept] = useState<string>("ALL");
+
+  // Available departments list for dropdown
+  const availableDepts = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const h of hazards) {
+      const dept = normalizeDeptName(h.departemenPelapor || h.reporterDept);
+      counts.set(dept, (counts.get(dept) || 0) + 1);
+    }
+    return Array.from(counts.entries())
+      .sort((a, b) => b[1] - a[1])
+      .map(([name]) => name);
+  }, [hazards]);
+
+  const activeDept =
+    selectedDept === "ALL" || availableDepts.includes(selectedDept) ? selectedDept : "ALL";
 
   // -----------------------------------------------------------------------
   // 1. Tren Pelaporan Hazard (KTA & TTA) By Department
@@ -162,22 +178,36 @@ export const SheHazardBreakdownCharts: React.FC<SheHazardBreakdownChartsProps> =
   const { deptChartData, deptKeys, deptTrend, deptClosedPct } = useMemo(() => {
     const periodMap = new Map<
       string,
-      { sortKey: string; label: string; total: number; closed: number; depts: Record<string, number> }
+      {
+        sortKey: string;
+        label: string;
+        total: number;
+        kta: number;
+        tta: number;
+        closed: number;
+        depts: Record<string, number>;
+      }
     >();
     const deptTotals = new Map<string, number>();
+    let scopedTotal = 0;
     let totalClosed = 0;
 
     for (const h of hazards) {
+      const dept = normalizeDeptName(h.departemenPelapor || h.reporterDept);
+      if (activeDept !== "ALL" && dept !== activeDept) continue;
+
       const rawDate = h.tanggalPelaporan || h.date || "";
       const pInfo =
         timeGranularity === "weekly" ? getIsoWeekInfo(rawDate) : getMonthInfo(rawDate);
       if (!pInfo) continue;
 
-      const dept = normalizeDeptName(h.departemenPelapor || h.reporterDept);
+      scopedTotal++;
       deptTotals.set(dept, (deptTotals.get(dept) || 0) + 1);
 
       const isClosed = h.statusGForm === "CLOSE" || h.status === "Closed";
       if (isClosed) totalClosed++;
+
+      const isKta = (h.jenisPelaporan || (h.category === "Unsafe Action" ? "TTA" : "KTA")) === "KTA";
 
       let bucket = periodMap.get(pInfo.sortKey);
       if (!bucket) {
@@ -185,12 +215,16 @@ export const SheHazardBreakdownCharts: React.FC<SheHazardBreakdownChartsProps> =
           sortKey: pInfo.sortKey,
           label: pInfo.label,
           total: 0,
+          kta: 0,
+          tta: 0,
           closed: 0,
           depts: {},
         };
         periodMap.set(pInfo.sortKey, bucket);
       }
       bucket.total += 1;
+      if (isKta) bucket.kta += 1;
+      else bucket.tta += 1;
       if (isClosed) bucket.closed += 1;
       bucket.depts[dept] = (bucket.depts[dept] || 0) + 1;
     }
@@ -209,6 +243,9 @@ export const SheHazardBreakdownCharts: React.FC<SheHazardBreakdownChartsProps> =
         period: p.label,
         sortKey: p.sortKey,
         total: p.total,
+        kta: p.kta,
+        tta: p.tta,
+        closed: p.closed,
       };
       for (const d of topDepts) {
         row[d] = p.depts[d] || 0;
@@ -228,7 +265,7 @@ export const SheHazardBreakdownCharts: React.FC<SheHazardBreakdownChartsProps> =
           : r.total,
     }));
 
-    const closedPct = hazards.length > 0 ? Math.round((totalClosed / hazards.length) * 100) : 0;
+    const closedPct = scopedTotal > 0 ? Math.round((totalClosed / scopedTotal) * 100) : 0;
 
     return {
       deptChartData: rowsWithTrend,
@@ -236,7 +273,7 @@ export const SheHazardBreakdownCharts: React.FC<SheHazardBreakdownChartsProps> =
       deptTrend: trend,
       deptClosedPct: closedPct,
     };
-  }, [hazards, timeGranularity]);
+  }, [hazards, timeGranularity, activeDept]);
 
   // -----------------------------------------------------------------------
   // 2. Tren Pelaporan Hazard (KTA & TTA) By Position
@@ -334,31 +371,47 @@ export const SheHazardBreakdownCharts: React.FC<SheHazardBreakdownChartsProps> =
               </div>
             </div>
 
-            {showTrendline && (
-              <div
-                className={`px-2.5 py-1 rounded-full text-[10.5px] font-black border flex items-center gap-1 ${
-                  deptTrend.direction === "down"
-                    ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                    : deptTrend.direction === "up"
-                    ? "bg-rose-50 text-rose-700 border-rose-200"
-                    : "bg-slate-100 text-slate-700 border-slate-200"
-                }`}
+            <div className="flex flex-wrap items-center gap-2">
+              <select
+                value={activeDept}
+                onChange={(e) => setSelectedDept(e.target.value)}
+                aria-label="Pilih Departemen"
+                className="px-2.5 py-1 rounded-xl border border-slate-200 bg-slate-50 hover:bg-white text-[11px] font-bold text-slate-700 focus:outline-hidden focus:ring-2 focus:ring-[#e95623]/30 cursor-pointer"
               >
-                {deptTrend.direction === "down" ? (
-                  <>
-                    <TrendingDown size={13} className="text-emerald-600" />
-                    <span>Tren Turun {Math.abs(deptTrend.percentChange)}%</span>
-                  </>
-                ) : deptTrend.direction === "up" ? (
-                  <>
-                    <TrendingUp size={13} className="text-rose-600" />
-                    <span>Tren Naik +{deptTrend.percentChange}%</span>
-                  </>
-                ) : (
-                  <span>Tren Stabil (0%)</span>
-                )}
-              </div>
-            )}
+                <option value="ALL">Semua Departemen</option>
+                {availableDepts.map((dept) => (
+                  <option key={dept} value={dept}>
+                    Dept: {dept}
+                  </option>
+                ))}
+              </select>
+
+              {showTrendline && (
+                <div
+                  className={`px-2.5 py-1 rounded-full text-[10.5px] font-black border flex items-center gap-1 ${
+                    deptTrend.direction === "down"
+                      ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                      : deptTrend.direction === "up"
+                      ? "bg-rose-50 text-rose-700 border-rose-200"
+                      : "bg-slate-100 text-slate-700 border-slate-200"
+                  }`}
+                >
+                  {deptTrend.direction === "down" ? (
+                    <>
+                      <TrendingDown size={13} className="text-emerald-600" />
+                      <span>Tren Turun {Math.abs(deptTrend.percentChange)}%</span>
+                    </>
+                  ) : deptTrend.direction === "up" ? (
+                    <>
+                      <TrendingUp size={13} className="text-rose-600" />
+                      <span>Tren Naik +{deptTrend.percentChange}%</span>
+                    </>
+                  ) : (
+                    <span>Tren Stabil (0%)</span>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="w-full h-72 mt-3">
@@ -395,16 +448,45 @@ export const SheHazardBreakdownCharts: React.FC<SheHazardBreakdownChartsProps> =
                     }}
                   />
                   <Legend wrapperStyle={{ fontSize: "11px", paddingTop: "6px" }} iconType="square" />
-                  {deptKeys.map((dept, idx) => (
-                    <Bar
-                      key={dept}
-                      dataKey={dept}
-                      name={dept}
-                      fill={DEPT_COLORS[dept] || FALLBACK_COLORS[idx % FALLBACK_COLORS.length]}
-                      radius={[3, 3, 0, 0]}
-                      maxBarSize={22}
-                    />
-                  ))}
+                  {activeDept === "ALL" ? (
+                    deptKeys.map((dept, idx) => (
+                      <Bar
+                        key={dept}
+                        dataKey={dept}
+                        name={dept}
+                        fill={DEPT_COLORS[dept] || FALLBACK_COLORS[idx % FALLBACK_COLORS.length]}
+                        radius={[3, 3, 0, 0]}
+                        maxBarSize={22}
+                      />
+                    ))
+                  ) : (
+                    <>
+                      <Bar
+                        dataKey="kta"
+                        name="KTA"
+                        fill="#e95623"
+                        stackId="deptStack"
+                        radius={[0, 0, 0, 0]}
+                        maxBarSize={32}
+                      />
+                      <Bar
+                        dataKey="tta"
+                        name="TTA"
+                        fill="#f59e0b"
+                        stackId="deptStack"
+                        radius={[4, 4, 0, 0]}
+                        maxBarSize={32}
+                      />
+                      <Line
+                        type="monotone"
+                        dataKey="closed"
+                        name="Closed / Selesai"
+                        stroke="#10b981"
+                        strokeWidth={2.5}
+                        dot={{ r: 3, fill: "#10b981" }}
+                      />
+                    </>
+                  )}
                   {showTrendline && (
                     <Line
                       type="linear"
