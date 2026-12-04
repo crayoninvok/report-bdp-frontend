@@ -1015,4 +1015,103 @@ export const sheService = {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(DEFAULT_HAZARDS));
     }
   },
+
+  getMinePermits: async (params?: {
+    site?: string;
+    department?: string;
+    position?: string;
+    status?: string;
+    search?: string;
+  }): Promise<MinePermitResponse> => {
+    const query = new URLSearchParams();
+    if (params?.site) query.set("site", params.site);
+    if (params?.department) query.set("department", params.department);
+    if (params?.position) query.set("position", params.position);
+    if (params?.status) query.set("status", params.status);
+    if (params?.search) query.set("search", params.search);
+
+    const qs = query.toString();
+    const res = await fetch(`${API_BASE_URL}/she/mine-permits${qs ? `?${qs}` : ""}`);
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      throw new Error(json.error || "Gagal memuat data Mine Permit");
+    }
+    return json;
+  },
+
+  upsertMinePermit: async (
+    employeeId: string,
+    payload: MinePermitUpdatePayload
+  ): Promise<void> => {
+    const res = await fetch(
+      `${API_BASE_URL}/she/mine-permits/${encodeURIComponent(employeeId)}`,
+      {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(payload),
+      }
+    );
+    const json = await res.json();
+    if (!res.ok || !json.success) {
+      throw new Error(json.error || "Gagal menyimpan data Mine Permit");
+    }
+  },
 };
+
+export const MINE_PERMIT_JENIS_OPTIONS = [
+  "Mine Permit",
+  "SIMPER",
+  "Mine Permit & SIMPER",
+  "Temporary Permit",
+] as const;
+
+export type MinePermitJenis = (typeof MINE_PERMIT_JENIS_OPTIONS)[number];
+export type MinePermitStatusCode = "AKTIF" | "H45_EXPIRED" | "EXPIRED" | "BELUM_DIISI";
+
+export interface MinePermitEmployeeItem {
+  employeeId: string;
+  fullName: string;
+  birthDate: string | null;
+  company: string;
+  organization: string;
+  jobPosition: string;
+  branchName: string | null;
+  statusKeaktifan: string;
+  tanggalTerakhirMcu: string | null;
+  jenisPermit: string | null;
+  tanggalTerbitSks: string | null;
+  tanggalExpiredSks: string | null;
+  catatanSks: string | null;
+  tanggalExpiredPermit: string | null;
+  sisaSksHari: number | null;
+  sisaPermitHari: number | null;
+  permitStatus: MinePermitStatusCode;
+  updatedBy: string | null;
+  updatedAt: string | null;
+}
+
+export interface MinePermitResponse {
+  success: boolean;
+  data: MinePermitEmployeeItem[];
+  summary: {
+    totalKaryawan: number;
+    aktif: number;
+    h45Expired: number;
+    expired: number;
+    belumDiisi: number;
+  };
+  filters: {
+    departments: string[];
+    positions: string[];
+  };
+}
+
+export interface MinePermitUpdatePayload {
+  tanggalTerakhirMcu?: string | null;
+  jenisPermit?: string | null;
+  tanggalTerbitSks?: string | null;
+  tanggalExpiredSks?: string | null;
+  catatanSks?: string | null;
+  tanggalExpiredPermit?: string | null;
+  updatedBy?: string | null;
+}

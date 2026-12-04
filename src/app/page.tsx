@@ -43,6 +43,7 @@ import { HazardReportFormPage } from "../components/HazardReportFormPage";
 import { WorkAreaInspectionView } from "../components/WorkAreaInspectionView";
 import { WorkAreaInspectionFormPage } from "../components/WorkAreaInspectionFormPage";
 import { SheObservationView } from "../components/SheObservationView";
+import { MinePermitView } from "../components/MinePermitView";
 
 import {
   Menu,
@@ -332,7 +333,8 @@ export default function Home() {
                       : activeMenu === "preventive-maintenance"
                       ? "Plant & Maintenance • Periodic Service"
                       : activeMenu === "daily-pa-report"
-                      ? "Plant & Maintenance • Daily PA Report"
+                      ? "Plant & Maintenance • Daily PA Report"
+
                       : activeMenu === "daily-breakdown-report"
                       ? "Plant & Maintenance • Daily Breakdown Report"
                       : activeMenu === "mechanics-activity"
@@ -365,6 +367,8 @@ export default function Home() {
                       ? "Safety Health & Environment • Inspeksi Area Kerja"
                       : activeMenu === "she-observation"
                       ? "Safety Health & Environment • Observasi"
+                      : activeMenu === "mine-permit"
+                      ? "Safety Health & Environment • Mine Permit"
                       : "Dashboard Cost"}
                   </span>
                   {activeMenu.startsWith("coal-") && (
@@ -730,6 +734,8 @@ export default function Home() {
               onNavigateToHazardReport={() => setActiveMenu("hazard-report")}
               onNavigateToInspection={() => setActiveMenu("work-area-inspection")}
             />
+          ) : activeMenu === "mine-permit" ? (
+            <MinePermitView user={currentUser} />
           ) : (
             <DashboardView
               user={currentUser}

@@ -35,6 +35,7 @@ import {
   Eye,
   Construction,
   Ticket,
+  IdCard,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -228,6 +229,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
           id: "she-observation",
           label: "Observasi",
           icon: Eye,
+        },
+        {
+          id: "mine-permit",
+          label: "Mine Permit",
+          icon: IdCard,
         },
       ],
     },
