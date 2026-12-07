@@ -79,9 +79,9 @@ export const DashboardCostOverallView: React.FC<DashboardCostOverallViewProps> =
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [sortBy, setSortBy] = useState<SortOption>("default");
 
-  // Period range filters (Jan - Nov for monthly, W41 - W46 for weekly)
+  // Period range filters (Jan - Des for monthly, W41 - W48 for weekly)
   const [startPeriod, setStartPeriod] = useState<string>("Jan");
-  const [endPeriod, setEndPeriod] = useState<string>("Nov");
+  const [endPeriod, setEndPeriod] = useState<string>("Des");
 
   // Detail Modal state
   const [activeModalItem, setActiveModalItem] = useState<CostCategoryEntity | null>(null);
@@ -133,8 +133,8 @@ export const DashboardCostOverallView: React.FC<DashboardCostOverallViewProps> =
       return activeDataset.availablePeriods;
     }
     return timeMode === "monthly"
-      ? ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agst", "Sept", "Okt", "Nov"]
-      : ["W41", "W42", "W43", "W44", "W45", "W46", "W47"];
+      ? ["Jan", "Feb", "Mar", "Apr", "Mei", "Jun", "Jul", "Agst", "Sept", "Okt", "Nov", "Des"]
+      : ["W41", "W42", "W43", "W44", "W45", "W46", "W47", "W48"];
   }, [activeDataset, timeMode]);
 
   // Load data from backend
