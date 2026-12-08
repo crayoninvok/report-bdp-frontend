@@ -413,3 +413,115 @@ export function mapJobPositionToJabatan(pos?: string | null): string {
   return "WORKER";
 }
 
+export const ROSTER_PATTERN_OPTIONS = [
+  { id: "6:2", label: "6:2 (6 Mgg Kerja / 2 Mgg Cuti)", workDays: 42, offDays: 14 },
+  { id: "8:2", label: "8:2 (8 Mgg Kerja / 2 Mgg Cuti)", workDays: 56, offDays: 14 },
+  { id: "10:2", label: "10:2 (10 Mgg Kerja / 2 Mgg Cuti)", workDays: 70, offDays: 14 },
+  { id: "5:2", label: "5:2 (5 Hari Kerja / 2 Hari Off)", workDays: 5, offDays: 2 },
+  { id: "Non-Roster", label: "Non-Roster (Lokal / Reguler)", workDays: 26, offDays: 4 },
+] as const;
+
+export type RoosterStatusCode =
+  | "ON_SITE"
+  | "DUE_CUTI"
+  | "OVERDUE_CUTI"
+  | "ON_LEAVE"
+  | "STAND_BY"
+  | "BELUM_DIATUR";
+
+export interface RoosterEmployeeItem {
+  employeeId: string;
+  fullName: string;
+  organization: string;
+  jobPosition: string;
+  branchName: string;
+  pointOfHire: string;
+  rosterPattern: string | null;
+  workDays: number | null;
+  offDays: number | null;
+  currentPhase: string | null;
+  cycleStartDate: string | null;
+  nextLeaveDate: string | null;
+  nextOnSiteDate: string | null;
+  shiftGroup: string | null;
+  notes: string | null;
+  daysWorked: number | null;
+  daysToLeave: number | null;
+  roosterStatus: RoosterStatusCode;
+  updatedBy: string | null;
+  updatedAt: string | null;
+}
+
+export interface RoosterListResponse {
+  success: boolean;
+  data: RoosterEmployeeItem[];
+  summary: {
+    totalKaryawan: number;
+    onSite: number;
+    onLeave: number;
+    dueCuti: number;
+    overdueCuti: number;
+    belumDiatur: number;
+  };
+  filters: {
+    departments: string[];
+    positions: string[];
+  };
+}
+
+export interface RoosterUpsertPayload {
+  rosterPattern: string;
+  workDays?: number;
+  offDays?: number;
+  currentPhase: string;
+  cycleStartDate?: string | null;
+  nextLeaveDate?: string | null;
+  nextOnSiteDate?: string | null;
+  shiftGroup?: string;
+  notes?: string | null;
+  updatedBy?: string | null;
+}
+
+export async function getRoosterList(params?: {
+  site?: string;
+  department?: string;
+  position?: string;
+  poh?: string;
+  status?: string;
+  search?: string;
+}): Promise<RoosterListResponse> {
+  const query = new URLSearchParams();
+  if (params?.site) query.set("site", params.site);
+  if (params?.department) query.set("department", params.department);
+  if (params?.position) query.set("position", params.position);
+  if (params?.poh) query.set("poh", params.poh);
+  if (params?.status) query.set("status", params.status);
+  if (params?.search) query.set("search", params.search);
+
+  const qs = query.toString();
+  const res = await fetch(`${API_BASE_URL}/manpower/rooster${qs ? `?${qs}` : ""}`);
+  const json = await res.json();
+  if (!res.ok || !json.success) {
+    throw new Error(json.error || "Gagal memuat data Rooster Controlling");
+  }
+  return json;
+}
+
+export async function upsertRoosterSchedule(
+  employeeId: string,
+  payload: RoosterUpsertPayload
+): Promise<void> {
+  const res = await fetch(
+    `${API_BASE_URL}/manpower/rooster/${encodeURIComponent(employeeId)}`,
+    {
+      method: "PUT",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }
+  );
+  const json = await res.json();
+  if (!res.ok || !json.success) {
+    throw new Error(json.error || "Gagal menyimpan jadwal Rooster");
+  }
+}
+

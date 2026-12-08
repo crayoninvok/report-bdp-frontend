@@ -36,6 +36,7 @@ import {
   Construction,
   Ticket,
   IdCard,
+  CalendarDays,
 } from "lucide-react";
 
 interface SidebarProps {
@@ -194,6 +195,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
           id: "atr-dashboard",
           label: "ATR Dashboard",
           icon: CalendarCheck,
+        },
+        {
+          id: "rooster-controlling",
+          label: "Rooster Controlling",
+          icon: CalendarDays,
         },
         {
           id: "ticket-plafon-controlling",

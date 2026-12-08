@@ -36,6 +36,7 @@ import { ProfitCenterView } from "../components/ProfitCenterView";
 import { MasterManpowerView } from "../components/MasterManpowerView";
 import { HRDashboardView } from "../components/HRDashboardView";
 import { ATRDashboardView } from "../components/ATRDashboardView";
+import { RoosterControllingView } from "../components/RoosterControllingView";
 import TicketPlafonMonitoringView from "../components/TicketPlafonMonitoringView";
 import { SheDashboardView } from "../components/SheDashboardView";
 import { HazardReportView } from "../components/HazardReportView";
@@ -351,6 +352,8 @@ export default function Home() {
                       ? "Human Resource & Development • Dashboard"
                       : activeMenu === "atr-dashboard"
                       ? "Human Resource & Development • ATR Dashboard"
+                      : activeMenu === "rooster-controlling"
+                      ? "Human Resource & Development • Rooster Controlling"
                       : activeMenu === "ticket-plafon-controlling"
                       ? "Human Resource & Development • Ticket Plafon Controlling"
                       : activeMenu === "master-manpower"
@@ -689,6 +692,8 @@ export default function Home() {
               onNavigateToMasterManpower={() => setActiveMenu("master-manpower")}
               onNavigateToHRDashboard={() => setActiveMenu("hr-dashboard")}
             />
+          ) : activeMenu === "rooster-controlling" ? (
+            <RoosterControllingView user={currentUser} />
           ) : activeMenu === "ticket-plafon-controlling" ? (
             <TicketPlafonMonitoringView user={currentUser} />
           ) : activeMenu === "master-manpower" ? (
