@@ -7,6 +7,7 @@ export interface WorkAreaChecklistConfig {
   subtitle: string;
   mode: ChecklistMode;
   hasWeather?: boolean;
+  hasDeptAndPic?: boolean;
   specificLocationLabel?: string;
   specificLocationPlaceholder?: string;
   items: string[];
@@ -120,9 +121,12 @@ export const WORK_AREA_CHECKLISTS: Record<string, WorkAreaChecklistConfig> = {
     ]
   },
   "OFFICE": {
-    "title": "FORM INSPEKSI OFFICE / KANTOR & HALAMAN",
-    "subtitle": "Inspeksi terencana bangunan kantor, rambu K3, housekeeping, instalasi listrik, APD, APAR, dan P3K",
+    "title": "INSPEKSI KANTOR GEDUNG HALAMAN",
+    "subtitle": "Inspeksi terencana oleh tingkat Superintendent / Manager — Bangunan, rambu K3, housekeeping, listrik, APD, APAR & P3K",
     "mode": "YA_TIDAK",
+    "hasDeptAndPic": true,
+    "specificLocationLabel": "LOKASI KANTOR / HALAMAN",
+    "specificLocationPlaceholder": "Contoh: Office Utama, Gedung Administrasi, Halaman Parkir",
     "items": [
       "Bangunan, Atap, Dinding, Pintu, Toilet, dalam kondisi bersih baik & tidak rusak",
       "Rambu K3 (safety sign) lengkap dan memadai",

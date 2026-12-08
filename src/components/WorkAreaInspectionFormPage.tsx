@@ -71,6 +71,8 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
 
   // Checklist Specific Section (all 12 areas with dedicated checklists)
   const [lokasiOilTrap, setLokasiOilTrap] = useState("");
+  const [departemenArea, setDepartemenArea] = useState("");
+  const [penanggungJawabArea, setPenanggungJawabArea] = useState("");
   const [cuaca, setCuaca] = useState<"CERAH" | "BERAWAN" | "HUJAN">("CERAH");
   const [checklistAnswers, setChecklistAnswers] = useState<
     Record<string, { answer: string; customAnswer: string }>
@@ -307,7 +309,7 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
         findingsCount,
         findingsDescription: findingsDesc.trim() || undefined,
         correctiveAction: tindakanPerbaikan.trim() || undefined,
-        pic: picPerbaikan.trim() || undefined,
+        pic: (picPerbaikan.trim() || penanggungJawabArea.trim()) || undefined,
         targetCompletionDate: targetSelesai || undefined,
       });
 
@@ -326,6 +328,8 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
     setCreatedDocNumber("");
     setPhotoPreview(null);
     setLokasiOilTrap("");
+    setDepartemenArea("");
+    setPenanggungJawabArea("");
     setLokasiSpesifik("");
     setCatatanTemuan("");
     setTindakanPerbaikan("");
@@ -645,11 +649,11 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
               </button>
             </div>
 
-            {/* Specific Area / Location & Weather (if applicable) */}
-            {(activeChecklist.specificLocationLabel || activeChecklist.hasWeather) && (
+            {/* Specific Area / Location, Dept, PIC & Weather (if applicable) */}
+            {(activeChecklist.specificLocationLabel || activeChecklist.hasWeather || activeChecklist.hasDeptAndPic) && (
               <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                 {activeChecklist.specificLocationLabel && (
-                  <div className={activeChecklist.hasWeather ? "" : "sm:col-span-2"}>
+                  <div className={activeChecklist.hasWeather || activeChecklist.hasDeptAndPic ? "" : "sm:col-span-2"}>
                     <label className="block text-xs font-extrabold text-slate-700 mb-1">
                       {activeChecklist.specificLocationLabel}{" "}
                       {lokasiInspeksi === "OIL TRAP" && <span className="text-rose-500">*</span>}
@@ -663,6 +667,35 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
                       className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#e95623]/40 bg-white"
                     />
                   </div>
+                )}
+
+                {activeChecklist.hasDeptAndPic && (
+                  <>
+                    <div>
+                      <label className="block text-xs font-extrabold text-slate-700 mb-1">
+                        DEPARTEMEN
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Contoh: HRGA, HSE, PLANT, PRODUKSI"
+                        value={departemenArea}
+                        onChange={(e) => setDepartemenArea(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#e95623]/40 bg-white"
+                      />
+                    </div>
+                    <div className="sm:col-span-2">
+                      <label className="block text-xs font-extrabold text-slate-700 mb-1">
+                        PENANGGUNG JAWAB AREA
+                      </label>
+                      <input
+                        type="text"
+                        placeholder="Nama Superintendent / Manager Penanggung Jawab Area"
+                        value={penanggungJawabArea}
+                        onChange={(e) => setPenanggungJawabArea(e.target.value)}
+                        className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#e95623]/40 bg-white"
+                      />
+                    </div>
+                  </>
                 )}
 
                 {activeChecklist.hasWeather && (
@@ -709,6 +742,7 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
                 const showCustomNote =
                   isBad ||
                   isWarn ||
+                  activeChecklist.mode === "YA_TIDAK" ||
                   (activeChecklist.mode === "GOOD_FAIR_POOR" && customAnswer.trim() !== "");
 
                 return (
