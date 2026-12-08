@@ -40,6 +40,7 @@ import {
 } from "../services/workAreaInspectionService";
 import { manpowerService, MasterManpowerItem } from "../services/manpowerService";
 import { useNotification } from "../context/NotificationContext";
+import { WORK_AREA_CHECKLISTS, ChecklistMode } from "../data/workAreaChecklists";
 
 interface WorkAreaInspectionFormPageProps {
   user?: any;
@@ -68,17 +69,26 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
     user?.jobSite === "Senyiur" ? "SENYIUR" : "MUARA PAHU"
   );
 
-  // Oil Trap Specific Section
+  // Checklist Specific Section (all 12 areas with dedicated checklists)
   const [lokasiOilTrap, setLokasiOilTrap] = useState("");
-  const [oilTrapAnswers, setOilTrapAnswers] = useState<Record<string, { answer: "AMAN" | "TIDAK AMAN" | "Yang lain"; customAnswer: string }>>(
-    () => {
-      const initial: Record<string, { answer: "AMAN" | "TIDAK AMAN" | "Yang lain"; customAnswer: string }> = {};
-      OIL_TRAP_CHECKLIST_ITEMS.forEach((item) => {
-        initial[item] = { answer: "AMAN", customAnswer: "" };
-      });
-      return initial;
-    }
-  );
+  const [cuaca, setCuaca] = useState<"CERAH" | "BERAWAN" | "HUJAN">("CERAH");
+  const [checklistAnswers, setChecklistAnswers] = useState<
+    Record<string, { answer: string; customAnswer: string }>
+  >(() => {
+    const initial: Record<string, { answer: string; customAnswer: string }> = {};
+    OIL_TRAP_CHECKLIST_ITEMS.forEach((item) => {
+      initial[item] = { answer: "AMAN", customAnswer: "" };
+    });
+    return initial;
+  });
+
+  const activeChecklist = WORK_AREA_CHECKLISTS[lokasiInspeksi] || null;
+
+  const getDefaultAnswerForMode = (mode: ChecklistMode): string => {
+    if (mode === "YA_TIDAK") return "YA";
+    if (mode === "GOOD_FAIR_POOR") return "GOOD / BAIK";
+    return "AMAN";
+  };
 
   // Other Locations Specific Section
   const [lokasiSpesifik, setLokasiSpesifik] = useState("");
@@ -152,15 +162,34 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
     setIsManpowerDropdownOpen(false);
   };
 
-  const handleOilTrapChange = (
-    item: string,
-    answer: "AMAN" | "TIDAK AMAN" | "Yang lain",
-    customAnswer = ""
-  ) => {
-    setOilTrapAnswers((prev) => ({
+  const handleChecklistChange = (item: string, answer: string, customAnswer = "") => {
+    setChecklistAnswers((prev) => ({
       ...prev,
       [item]: { answer, customAnswer },
     }));
+  };
+
+  const handleSelectLokasi = (loc: LokasiInspeksiType) => {
+    setLokasiInspeksi(loc);
+    const cfg = WORK_AREA_CHECKLISTS[loc];
+    if (cfg) {
+      const defAns = getDefaultAnswerForMode(cfg.mode);
+      const next: Record<string, { answer: string; customAnswer: string }> = {};
+      cfg.items.forEach((q) => {
+        next[q] = { answer: defAns, customAnswer: "" };
+      });
+      setChecklistAnswers(next);
+    }
+  };
+
+  const handleMarkAllSafe = () => {
+    if (!activeChecklist) return;
+    const defAns = getDefaultAnswerForMode(activeChecklist.mode);
+    const next: Record<string, { answer: string; customAnswer: string }> = {};
+    activeChecklist.items.forEach((q) => {
+      next[q] = { answer: defAns, customAnswer: "" };
+    });
+    setChecklistAnswers(next);
   };
 
   const handlePhotoSelect = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -200,21 +229,45 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
       let findingsDesc = "";
       let answersFormatted: OilTrapChecklistAnswer[] | undefined = undefined;
 
-      if (isOilTrap) {
-        answersFormatted = OIL_TRAP_CHECKLIST_ITEMS.map((q) => {
-          const ans = oilTrapAnswers[q] || { answer: "AMAN", customAnswer: "" };
-          if (ans.answer === "TIDAK AMAN") {
-            findingsCount++;
-            findingsDesc += `${q}: TIDAK AMAN${ans.customAnswer ? ` (${ans.customAnswer})` : ""}; `;
+      if (activeChecklist) {
+        const defAns = getDefaultAnswerForMode(activeChecklist.mode);
+        let applicableCount = 0;
+        let scoreSum = 0;
+
+        answersFormatted = activeChecklist.items.map((q) => {
+          const ans = checklistAnswers[q] || { answer: defAns, customAnswer: "" };
+
+          if (activeChecklist.mode === "GOOD_FAIR_POOR") {
+            if (ans.answer !== "N/A") {
+              applicableCount++;
+              if (ans.answer === "GOOD / BAIK") scoreSum += 100;
+              else if (ans.answer === "FAIR / CUKUP") scoreSum += 60;
+              else if (ans.answer === "POOR / BURUK") {
+                findingsCount++;
+                findingsDesc += `${q}: ${ans.answer}${ans.customAnswer ? ` (${ans.customAnswer})` : ""}; `;
+              }
+            }
+          } else {
+            applicableCount++;
+            const isBad =
+              (activeChecklist.mode === "AMAN_TIDAK_AMAN" && ans.answer === "TIDAK AMAN") ||
+              (activeChecklist.mode === "YA_TIDAK" && ans.answer === "TIDAK");
+            if (isBad) {
+              findingsCount++;
+              findingsDesc += `${q}: ${ans.answer}${ans.customAnswer ? ` (${ans.customAnswer})` : ""}; `;
+            } else {
+              scoreSum += 100;
+            }
           }
+
           return {
             itemQuestion: q,
-            answer: ans.answer,
+            answer: ans.answer as any,
             customAnswer: ans.customAnswer || undefined,
           };
         });
-        const totalItems = OIL_TRAP_CHECKLIST_ITEMS.length;
-        complianceScore = Math.round(((totalItems - findingsCount) / totalItems) * 100);
+
+        complianceScore = applicableCount > 0 ? Math.round(scoreSum / applicableCount) : 100;
       } else {
         if (kondisiUmum === "TIDAK AMAN") {
           findingsCount = 1;
@@ -232,6 +285,8 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
 
       const areaDisplayName = isOilTrap
         ? lokasiOilTrap.trim() || `Oil Trap ${project}`
+        : activeChecklist?.specificLocationLabel && lokasiOilTrap.trim()
+        ? lokasiOilTrap.trim()
         : lokasiSpesifik.trim() || `${lokasiInspeksi} ${project}`;
 
       const created = await workAreaInspectionService.create({
@@ -276,11 +331,14 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
     setTindakanPerbaikan("");
     setPicPerbaikan("");
     setTargetSelesai("");
-    const resetAnswers: Record<string, { answer: "AMAN" | "TIDAK AMAN" | "Yang lain"; customAnswer: string }> = {};
-    OIL_TRAP_CHECKLIST_ITEMS.forEach((item) => {
-      resetAnswers[item] = { answer: "AMAN", customAnswer: "" };
+    const cfg = WORK_AREA_CHECKLISTS[lokasiInspeksi];
+    const items = cfg ? cfg.items : Array.from(OIL_TRAP_CHECKLIST_ITEMS);
+    const defAns = cfg ? getDefaultAnswerForMode(cfg.mode) : "AMAN";
+    const resetAnswers: Record<string, { answer: string; customAnswer: string }> = {};
+    items.forEach((item) => {
+      resetAnswers[item] = { answer: defAns, customAnswer: "" };
     });
-    setOilTrapAnswers(resetAnswers);
+    setChecklistAnswers(resetAnswers);
   };
 
   // Success view
@@ -529,7 +587,7 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
                 <button
                   key={loc}
                   type="button"
-                  onClick={() => setLokasiInspeksi(loc)}
+                  onClick={() => handleSelectLokasi(loc)}
                   className={`p-2.5 rounded-xl border text-[11px] font-black text-left transition-all cursor-pointer relative ${
                     isSelected
                       ? "bg-orange-50 border-[#e95623] text-orange-950 shadow-2xs ring-1 ring-[#e95623]/30"
@@ -546,55 +604,122 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
           </div>
         </div>
 
-        {/* SECTION 3: Detail Checklist (OIL TRAP or Other Areas) */}
-        {lokasiInspeksi === "OIL TRAP" ? (
+        {/* SECTION 3: Detail Checklist (OIL TRAP, 11 Form Area Resmi, or Generic) */}
+        {activeChecklist ? (
           <div className="bg-white rounded-3xl border border-slate-200/90 shadow-xs p-5 sm:p-7 space-y-5">
-            <div className="border-b border-slate-100 pb-3">
-              <div className="flex items-center gap-2">
-                <span className="px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-orange-100 text-[#e95623]">
-                  Sub-Form Khusus
-                </span>
-                <span className="text-[10px] font-bold text-slate-400">11 Item Pemeriksaan</span>
+            <div className="border-b border-slate-100 pb-3 flex flex-wrap items-start justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2">
+                  <span className="px-2 py-0.5 rounded-md text-[9px] font-black uppercase tracking-wider bg-orange-100 text-[#e95623]">
+                    Sub-Form Khusus
+                  </span>
+                  <span className="text-[10px] font-bold text-slate-400">
+                    {activeChecklist.items.length} Item Pemeriksaan
+                  </span>
+                </div>
+                <h2 className="text-sm font-black text-slate-900 mt-1 flex items-center gap-2">
+                  {lokasiInspeksi === "OIL TRAP" ? (
+                    <Droplets size={16} className="text-[#e95623]" />
+                  ) : (
+                    <ClipboardList size={16} className="text-[#e95623]" />
+                  )}
+                  <span>{activeChecklist.title}</span>
+                </h2>
+                <p className="text-[11px] text-slate-500">{activeChecklist.subtitle}</p>
               </div>
-              <h2 className="text-sm font-black text-slate-900 mt-1 flex items-center gap-2">
-                <Droplets size={16} className="text-[#e95623]" />
-                <span>INSPEKSI AREA OIL TRAP</span>
-              </h2>
-              <p className="text-[11px] text-slate-500">
-                Pemeriksaan kompartemen, dinding bangunan, saluran inlet/outlet, lapisan oli, dan kebersihan trap
-              </p>
+
+              <button
+                type="button"
+                onClick={handleMarkAllSafe}
+                className="px-3 py-1.5 rounded-xl bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 text-[11px] font-black transition-all cursor-pointer flex items-center gap-1.5"
+              >
+                <Check size={13} />
+                <span>
+                  Tandai Semua{" "}
+                  {activeChecklist.mode === "YA_TIDAK"
+                    ? "YA"
+                    : activeChecklist.mode === "GOOD_FAIR_POOR"
+                    ? "GOOD"
+                    : "AMAN"}
+                </span>
+              </button>
             </div>
 
-            {/* Lokasi Oil Trap */}
-            <div>
-              <label className="block text-xs font-extrabold text-slate-700 mb-1">
-                LOKASI OIL TRAP <span className="text-rose-500">*</span>
-              </label>
-              <input
-                type="text"
-                required
-                placeholder="Contoh: Oil Trap Workshop Bay 1, Oil Trap Washing Pad MP"
-                value={lokasiOilTrap}
-                onChange={(e) => setLokasiOilTrap(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#e95623]/40 bg-white"
-              />
-            </div>
+            {/* Specific Area / Location & Weather (if applicable) */}
+            {(activeChecklist.specificLocationLabel || activeChecklist.hasWeather) && (
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                {activeChecklist.specificLocationLabel && (
+                  <div className={activeChecklist.hasWeather ? "" : "sm:col-span-2"}>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">
+                      {activeChecklist.specificLocationLabel}{" "}
+                      {lokasiInspeksi === "OIL TRAP" && <span className="text-rose-500">*</span>}
+                    </label>
+                    <input
+                      type="text"
+                      required={lokasiInspeksi === "OIL TRAP"}
+                      placeholder={activeChecklist.specificLocationPlaceholder || ""}
+                      value={lokasiOilTrap}
+                      onChange={(e) => setLokasiOilTrap(e.target.value)}
+                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#e95623]/40 bg-white"
+                    />
+                  </div>
+                )}
 
-            {/* 11 Questions */}
-            <div className="space-y-4 pt-2">
-              {OIL_TRAP_CHECKLIST_ITEMS.map((itemQuestion, idx) => {
-                const currentAnswer = oilTrapAnswers[itemQuestion]?.answer || "AMAN";
-                const customAnswer = oilTrapAnswers[itemQuestion]?.customAnswer || "";
+                {activeChecklist.hasWeather && (
+                  <div>
+                    <label className="block text-xs font-extrabold text-slate-700 mb-1">
+                      CUACA SAAT INSPEKSI
+                    </label>
+                    <div className="grid grid-cols-3 gap-2">
+                      {(["CERAH", "BERAWAN", "HUJAN"] as const).map((w) => (
+                        <button
+                          key={w}
+                          type="button"
+                          onClick={() => setCuaca(w)}
+                          className={`py-2.5 px-2 rounded-xl border text-[11px] font-black transition-all cursor-pointer ${
+                            cuaca === w
+                              ? "bg-sky-600 text-white border-sky-600 shadow-xs"
+                              : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                          }`}
+                        >
+                          {w}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Dynamic Checklist Questions */}
+            <div className="space-y-3 pt-1">
+              {activeChecklist.items.map((itemQuestion, idx) => {
+                const defAns = getDefaultAnswerForMode(activeChecklist.mode);
+                const currentAnswer = checklistAnswers[itemQuestion]?.answer || defAns;
+                const customAnswer = checklistAnswers[itemQuestion]?.customAnswer || "";
+
+                const isBad =
+                  (activeChecklist.mode === "AMAN_TIDAK_AMAN" && currentAnswer === "TIDAK AMAN") ||
+                  (activeChecklist.mode === "YA_TIDAK" && currentAnswer === "TIDAK") ||
+                  (activeChecklist.mode === "GOOD_FAIR_POOR" && currentAnswer === "POOR / BURUK");
+                const isWarn =
+                  (activeChecklist.mode === "AMAN_TIDAK_AMAN" && currentAnswer === "Yang lain") ||
+                  (activeChecklist.mode === "GOOD_FAIR_POOR" && currentAnswer === "FAIR / CUKUP");
+
+                const showCustomNote =
+                  isBad ||
+                  isWarn ||
+                  (activeChecklist.mode === "GOOD_FAIR_POOR" && customAnswer.trim() !== "");
 
                 return (
                   <div
                     key={idx}
                     className={`p-3.5 sm:p-4 rounded-2xl border transition-all space-y-2.5 ${
-                      currentAnswer === "AMAN"
-                        ? "bg-white border-slate-200/90"
-                        : currentAnswer === "TIDAK AMAN"
+                      isBad
                         ? "bg-rose-50/60 border-rose-200"
-                        : "bg-amber-50/60 border-amber-200"
+                        : isWarn
+                        ? "bg-amber-50/60 border-amber-200"
+                        : "bg-white border-slate-200/90"
                     }`}
                   >
                     <div className="flex items-start gap-2">
@@ -606,68 +731,149 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
                       </p>
                     </div>
 
-                    {/* Radio Choices: AMAN, TIDAK AMAN, Yang lain */}
-                    <div className="flex flex-wrap items-center gap-2 pl-5">
-                      <button
-                        type="button"
-                        onClick={() => handleOilTrapChange(itemQuestion, "AMAN")}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1 ${
-                          currentAnswer === "AMAN"
-                            ? "bg-emerald-600 text-white shadow-xs"
-                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                        }`}
-                      >
-                        <Check size={13} />
-                        <span>AMAN</span>
-                      </button>
+                    {activeChecklist.mode === "AMAN_TIDAK_AMAN" && (
+                      <div className="flex flex-wrap items-center gap-2 pl-5">
+                        <button
+                          type="button"
+                          onClick={() => handleChecklistChange(itemQuestion, "AMAN")}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1 ${
+                            currentAnswer === "AMAN"
+                              ? "bg-emerald-600 text-white shadow-xs"
+                              : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                          }`}
+                        >
+                          <Check size={13} />
+                          <span>AMAN</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleChecklistChange(itemQuestion, "TIDAK AMAN", customAnswer)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1 ${
+                            currentAnswer === "TIDAK AMAN"
+                              ? "bg-rose-600 text-white shadow-xs"
+                              : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                          }`}
+                        >
+                          <X size={13} />
+                          <span>TIDAK AMAN</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleChecklistChange(itemQuestion, "Yang lain", customAnswer)}
+                          className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
+                            currentAnswer === "Yang lain"
+                              ? "bg-amber-600 text-white shadow-xs"
+                              : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                          }`}
+                        >
+                          Yang lain:
+                        </button>
+                      </div>
+                    )}
 
-                      <button
-                        type="button"
-                        onClick={() => handleOilTrapChange(itemQuestion, "TIDAK AMAN")}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1 ${
-                          currentAnswer === "TIDAK AMAN"
-                            ? "bg-rose-600 text-white shadow-xs"
-                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                        }`}
-                      >
-                        <X size={13} />
-                        <span>TIDAK AMAN</span>
-                      </button>
+                    {activeChecklist.mode === "YA_TIDAK" && (
+                      <div className="flex flex-wrap items-center gap-2 pl-5">
+                        <button
+                          type="button"
+                          onClick={() => handleChecklistChange(itemQuestion, "YA")}
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1 ${
+                            currentAnswer === "YA"
+                              ? "bg-emerald-600 text-white shadow-xs"
+                              : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                          }`}
+                        >
+                          <Check size={13} />
+                          <span>YA</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleChecklistChange(itemQuestion, "TIDAK", customAnswer)}
+                          className={`px-3.5 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer flex items-center gap-1 ${
+                            currentAnswer === "TIDAK"
+                              ? "bg-rose-600 text-white shadow-xs"
+                              : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                          }`}
+                        >
+                          <X size={13} />
+                          <span>TIDAK</span>
+                        </button>
+                      </div>
+                    )}
 
-                      <button
-                        type="button"
-                        onClick={() => handleOilTrapChange(itemQuestion, "Yang lain", customAnswer)}
-                        className={`px-3 py-1.5 rounded-xl text-xs font-black transition-all cursor-pointer ${
-                          currentAnswer === "Yang lain"
-                            ? "bg-amber-600 text-white shadow-xs"
-                            : "bg-slate-100 text-slate-600 hover:bg-slate-200"
-                        }`}
-                      >
-                        Yang lain:
-                      </button>
-                    </div>
+                    {activeChecklist.mode === "GOOD_FAIR_POOR" && (
+                      <div className="flex flex-wrap items-center gap-2 pl-5">
+                        {(
+                          [
+                            { id: "GOOD / BAIK", active: "bg-emerald-600 text-white shadow-xs" },
+                            { id: "FAIR / CUKUP", active: "bg-amber-500 text-white shadow-xs" },
+                            { id: "POOR / BURUK", active: "bg-rose-600 text-white shadow-xs" },
+                            { id: "N/A", active: "bg-slate-700 text-white shadow-xs" },
+                          ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => handleChecklistChange(itemQuestion, opt.id, customAnswer)}
+                            className={`px-3 py-1.5 rounded-xl text-[11px] font-black transition-all cursor-pointer ${
+                              currentAnswer === opt.id
+                                ? opt.active
+                                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                            }`}
+                          >
+                            {opt.id}
+                          </button>
+                        ))}
+                      </div>
+                    )}
 
-                    {/* Custom input if "Yang lain" or "TIDAK AMAN" selected */}
-                    {(currentAnswer === "Yang lain" || currentAnswer === "TIDAK AMAN") && (
+                    {showCustomNote && (
                       <div className="pl-5 pt-1">
                         <input
                           type="text"
                           placeholder={
-                            currentAnswer === "TIDAK AMAN"
-                              ? "Rincikan ketidaksesuaian/temuan (opsional)..."
-                              : "Tuliskan keterangan lainnya..."
+                            currentAnswer === "Yang lain"
+                              ? "Tuliskan keterangan lainnya..."
+                              : "Catatan / temuan ketidaksesuaian (opsional)..."
                           }
                           value={customAnswer}
                           onChange={(e) =>
-                            handleOilTrapChange(itemQuestion, currentAnswer, e.target.value)
+                            handleChecklistChange(itemQuestion, currentAnswer, e.target.value)
                           }
-                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-orange-500/20"
+                          className="w-full px-3 py-2 rounded-xl border border-slate-300 text-xs text-slate-800 bg-white focus:outline-hidden focus:ring-2 focus:ring-orange-500/20"
                         />
                       </div>
                     )}
                   </div>
                 );
               })}
+            </div>
+
+            {/* Optional Corrective Action & PIC */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-3 border-t border-slate-100">
+              <div>
+                <label className="block text-xs font-extrabold text-slate-700 mb-1">
+                  Tindakan Perbaikan (Bila ada temuan)
+                </label>
+                <input
+                  type="text"
+                  placeholder="Langkah perbaikan yang disarankan"
+                  value={tindakanPerbaikan}
+                  onChange={(e) => setTindakanPerbaikan(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#e95623]/40 bg-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-extrabold text-slate-700 mb-1">
+                  PIC Perbaikan
+                </label>
+                <input
+                  type="text"
+                  placeholder="Foreman / Supervisor terkait"
+                  value={picPerbaikan}
+                  onChange={(e) => setPicPerbaikan(e.target.value)}
+                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#e95623]/40 bg-white"
+                />
+              </div>
             </div>
           </div>
         ) : (
