@@ -1,15 +1,18 @@
 "use client";
 
-import React, { useMemo, useState } from "react";
+import React, { useMemo, useRef, useState } from "react";
 import {
   AlertTriangle,
   Calendar,
+  Camera,
   Check,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
+  ExternalLink,
   Gauge,
   Layers,
+  Loader2,
   Minus,
   Pencil,
   Plus,
@@ -30,6 +33,10 @@ import {
   PlantPersonnelItem,
   PmRadarUnit,
 } from "../services/plantService";
+import {
+  uploadHazardPhoto,
+  getCloudinaryThumbnail,
+} from "../services/cloudinaryService";
 import {
   circularClockDiffMinutes,
   computePmTargetsClient,
@@ -72,6 +79,8 @@ export interface PmUnitFormValues {
   nextDueKm: string;
   nextDueHm: string;
   notes: string;
+  documentJsaUrl: string;
+  documentPsUrl: string;
 }
 
 interface PmUnitFormModalProps {
@@ -137,6 +146,43 @@ export const PmUnitFormModal: React.FC<PmUnitFormModalProps> = ({
   const [unitCategoryFilter, setUnitCategoryFilter] =
     useState<UnitCategoryFilter>("ALL");
   const [showTelemetryInputs, setShowTelemetryInputs] = useState(false);
+  const [uploadingDoc, setUploadingDoc] = useState<"jsa" | "ps" | null>(null);
+  const [docError, setDocError] = useState<string | null>(null);
+  const jsaInputRef = useRef<HTMLInputElement>(null);
+  const psInputRef = useRef<HTMLInputElement>(null);
+
+  const handleDocUpload = async (
+    e: React.ChangeEvent<HTMLInputElement>,
+    target: "jsa" | "ps"
+  ) => {
+    const file = e.target.files?.[0];
+    e.target.value = "";
+    if (!file) return;
+    if (!file.type.startsWith("image/")) {
+      setDocError("File harus berupa gambar (JPG, PNG, WebP).");
+      return;
+    }
+    if (file.size > 10 * 1024 * 1024) {
+      setDocError("Ukuran file maksimal 10MB.");
+      return;
+    }
+    try {
+      setDocError(null);
+      setUploadingDoc(target);
+      const res = await uploadHazardPhoto(file, "bdp-reportapp/ps-folder");
+      if (res.secure_url) {
+        setForm((prev) =>
+          target === "jsa"
+            ? { ...prev, documentJsaUrl: res.secure_url }
+            : { ...prev, documentPsUrl: res.secure_url }
+        );
+      }
+    } catch (err: any) {
+      setDocError(err?.message || "Gagal mengunggah dokumen ke Cloudinary.");
+    } finally {
+      setUploadingDoc(null);
+    }
+  };
 
   // Live KPI pass/fail previews against Plan values
   const kpiPreview = useMemo(() => {
@@ -178,6 +224,8 @@ export const PmUnitFormModal: React.FC<PmUnitFormModalProps> = ({
     setForm(initialValues);
     setUnitCategoryFilter("ALL");
     setShowTelemetryInputs(mode === "edit");
+    setDocError(null);
+    setUploadingDoc(null);
   }, [initialValues, isOpen, mode]);
 
   const siteLabel = selectedSite === "MuaraPahu" ? "Muara Pahu" : "Senyiur";
@@ -355,6 +403,16 @@ export const PmUnitFormModal: React.FC<PmUnitFormModalProps> = ({
         <form
           onSubmit={async (e) => {
             e.preventDefault();
+            if (
+              mode === "edit" &&
+              form.status === "Completed" &&
+              (!form.documentJsaUrl || !form.documentPsUrl)
+            ) {
+              setDocError(
+                "Dokumen JSA dan Dokumen PS wajib diunggah sebelum status servis ditandai Completed."
+              );
+              return;
+            }
             await onSubmit(form);
           }}
           className="px-6 py-5 space-y-4 max-h-[82vh] overflow-y-auto"
@@ -1044,6 +1102,147 @@ export const PmUnitFormModal: React.FC<PmUnitFormModalProps> = ({
             )}
           </div>
 
+          {/* Document JSA & Document Service (PS) - hanya saat Edit */}
+          {mode === "edit" && (
+            <div className="space-y-3">
+              {(
+                [
+                  {
+                    key: "jsa" as const,
+                    heading: "Document JSA",
+                    label: "DOKUMEN JSA",
+                    cta: "Ambil / Unggah Foto JSA",
+                    value: form.documentJsaUrl,
+                    inputRef: jsaInputRef,
+                    alt: "Dokumen JSA",
+                  },
+                  {
+                    key: "ps" as const,
+                    heading: "Document Service",
+                    label: "DOKUMEN PS",
+                    cta: "Ambil / Unggah Foto Activity Service",
+                    value: form.documentPsUrl,
+                    inputRef: psInputRef,
+                    alt: "Dokumen PS",
+                  },
+                ]
+              ).map((doc) => {
+                const isUploading = uploadingDoc === doc.key;
+                return (
+                  <div key={doc.key}>
+                    <span className="block text-xs font-bold text-slate-800 mb-1.5">
+                      {doc.heading}
+                    </span>
+                    <div
+                      className={`p-3.5 rounded-2xl border space-y-2.5 transition-all ${
+                        doc.value
+                          ? "bg-slate-50 border-slate-200"
+                          : "bg-rose-50/40 border-rose-200"
+                      }`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <span className="text-[11px] font-extrabold text-slate-800 tracking-wide">
+                          DOKUMENTASI {doc.label}{" "}
+                          <span className="text-rose-500">*</span>
+                        </span>
+                        {doc.value ? (
+                          <span className="text-[9px] font-black text-emerald-700 bg-emerald-100 px-2 py-0.5 rounded-full flex items-center gap-1">
+                            <CheckCircle2 size={10} /> Cloudinary OK
+                          </span>
+                        ) : (
+                          <span className="text-[9px] font-black text-rose-700 bg-rose-100 px-2 py-0.5 rounded-full">
+                            Wajib Diisi *
+                          </span>
+                        )}
+                      </div>
+
+                      <input
+                        ref={doc.inputRef}
+                        type="file"
+                        accept="image/*"
+                        className="hidden"
+                        onChange={(e) => handleDocUpload(e, doc.key)}
+                      />
+
+                      {doc.value ? (
+                        <div className="space-y-2">
+                          <div className="relative group rounded-xl overflow-hidden border border-slate-200 h-36 bg-slate-900 flex items-center justify-center">
+                            <img
+                              src={getCloudinaryThumbnail(doc.value, 500, 300)}
+                              alt={doc.alt}
+                              className="w-full h-full object-contain"
+                            />
+                            <div className="absolute inset-x-0 bottom-0 p-2 bg-linear-to-t from-black/80 via-black/40 to-transparent flex items-center justify-center gap-2">
+                              <button
+                                type="button"
+                                onClick={() => doc.inputRef.current?.click()}
+                                className="px-2.5 py-1 rounded bg-white text-slate-800 text-[10px] font-bold cursor-pointer shadow-xs"
+                              >
+                                Ganti
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setForm((p) =>
+                                    doc.key === "jsa"
+                                      ? { ...p, documentJsaUrl: "" }
+                                      : { ...p, documentPsUrl: "" }
+                                  )
+                                }
+                                className="px-2.5 py-1 rounded bg-rose-600 text-white text-[10px] font-bold flex items-center gap-1 cursor-pointer shadow-xs"
+                              >
+                                <Trash2 size={11} /> Hapus
+                              </button>
+                            </div>
+                          </div>
+                          <a
+                            href={doc.value}
+                            target="_blank"
+                            rel="noreferrer"
+                            className="text-[10px] text-[#e95623] hover:underline font-bold flex items-center gap-1 justify-center"
+                          >
+                            <ExternalLink size={10} /> Buka Foto Asli
+                          </a>
+                        </div>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isUploading}
+                          onClick={() => doc.inputRef.current?.click()}
+                          className="w-full h-32 border-2 border-dashed border-slate-300 hover:border-[#e95623] rounded-2xl flex flex-col items-center justify-center gap-1.5 bg-white hover:bg-orange-50/20 transition-all cursor-pointer disabled:opacity-60"
+                        >
+                          {isUploading ? (
+                            <>
+                              <Loader2 size={20} className="text-[#e95623] animate-spin" />
+                              <span className="text-xs font-bold text-[#e95623]">
+                                Mengunggah ke Cloudinary...
+                              </span>
+                            </>
+                          ) : (
+                            <>
+                              <div className="w-9 h-9 rounded-full bg-orange-100 text-[#e95623] flex items-center justify-center">
+                                <Camera size={18} />
+                              </div>
+                              <span className="text-xs font-bold text-slate-700">
+                                {doc.cta}
+                              </span>
+                              <span className="text-[10px] text-slate-400">
+                                Format JPG, PNG, WebP (Maks 10MB)
+                              </span>
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+              {docError && (
+                <p className="text-[11px] font-bold text-rose-600">{docError}</p>
+              )}
+            </div>
+          )}
+
           {/* Modal Footer */}
           <div className="pt-3 flex items-center justify-end gap-3 border-t border-slate-100">
             <button
@@ -1055,7 +1254,7 @@ export const PmUnitFormModal: React.FC<PmUnitFormModalProps> = ({
             </button>
             <button
               type="submit"
-              disabled={isSaving || !form.unitCode}
+              disabled={isSaving || !form.unitCode || uploadingDoc !== null}
               className="flex items-center gap-1.5 px-5 py-2.5 rounded-xl text-xs font-black bg-[#e95623] hover:bg-[#d44818] text-white shadow-md shadow-orange-500/20 disabled:opacity-50 cursor-pointer"
             >
               <Check size={14} />

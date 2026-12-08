@@ -75,6 +75,8 @@ export interface PeriodicInspectionItem {
   liveKm?: number | null;
   liveHm?: number | null;
   notes?: string | null;
+  documentJsaUrl?: string | null;
+  documentPsUrl?: string | null;
   buntutSummary?: string | null;
   unit?: MasterUnit;
   createdAt?: string;
@@ -551,6 +553,8 @@ export const plantService = {
     nextDueKm?: number | null;
     nextDueHm?: number | null;
     notes?: string;
+    documentJsaUrl?: string | null;
+    documentPsUrl?: string | null;
     jobSite?: string;
   }): Promise<PeriodicInspectionItem> => {
     const res = await fetch(`${API_BASE_URL}/plant/preventive-maintenance/item`, {
@@ -610,6 +614,8 @@ export const plantService = {
       nextDueKm?: number | null;
       nextDueHm?: number | null;
       notes?: string;
+      documentJsaUrl?: string | null;
+      documentPsUrl?: string | null;
     }
   ): Promise<PeriodicInspectionItem> => {
     const res = await fetch(`${API_BASE_URL}/plant/preventive-maintenance/item/${id}`, {

@@ -222,6 +222,8 @@ export const PreventiveMaintenanceView: React.FC<
       nextDueKm: "",
       nextDueHm: "",
       notes: "",
+      documentJsaUrl: "",
+      documentPsUrl: "",
     },
   });
 
@@ -462,6 +464,8 @@ export const PreventiveMaintenanceView: React.FC<
         nextDueKm: targets.nextDueKm != null ? String(targets.nextDueKm) : "",
         nextDueHm: targets.nextDueHm != null ? String(targets.nextDueHm) : "",
         notes: "",
+        documentJsaUrl: "",
+        documentPsUrl: "",
       },
     });
   };
@@ -507,6 +511,8 @@ export const PreventiveMaintenanceView: React.FC<
         nextDueKm: item.nextDueKm != null ? String(item.nextDueKm) : "",
         nextDueHm: item.nextDueHm != null ? String(item.nextDueHm) : "",
         notes: item.notes || "",
+        documentJsaUrl: item.documentJsaUrl || "",
+        documentPsUrl: item.documentPsUrl || "",
       },
     });
   };
@@ -538,6 +544,8 @@ export const PreventiveMaintenanceView: React.FC<
         nextDueKm: values.nextDueKm ? Number(values.nextDueKm) : null,
         nextDueHm: values.nextDueHm ? Number(values.nextDueHm) : null,
         notes: values.notes,
+        documentJsaUrl: values.documentJsaUrl || null,
+        documentPsUrl: values.documentPsUrl || null,
       };
 
       if (unitModalState.mode === "add") {
