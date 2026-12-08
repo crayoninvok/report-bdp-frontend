@@ -215,7 +215,7 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
       return;
     }
     if (!nikKaryawan.trim()) {
-      alert("NIK Karyawan wajib diisi.");
+      alert("NRP Karyawan wajib diisi.");
       return;
     }
 
@@ -494,15 +494,15 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
               )}
             </div>
 
-            {/* NIK Karyawan */}
+            {/* NRP Karyawan */}
             <div>
               <label className="block text-xs font-extrabold text-slate-700 mb-1">
-                NIK KARYAWAN <span className="text-rose-500">*</span>
+                NRP KARYAWAN <span className="text-rose-500">*</span>
               </label>
               <input
                 type="text"
                 required
-                placeholder="Nomor Induk Karyawan / NRP"
+                placeholder="Nomor Register Pokok (NRP)"
                 value={nikKaryawan}
                 onChange={(e) => setNikKaryawan(e.target.value)}
                 className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 text-xs font-bold text-slate-900 focus:outline-hidden focus:ring-2 focus:ring-[#e95623]/40 bg-white"

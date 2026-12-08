@@ -209,7 +209,7 @@ export const WorkAreaInspectionView: React.FC<WorkAreaInspectionViewProps> = ({
   const handleSaveModalInspection = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!modalNama.trim() || !modalNik.trim()) {
-      alert("Nama Karyawan dan NIK Karyawan wajib diisi.");
+      alert("Nama Karyawan dan NRP Karyawan wajib diisi.");
       return;
     }
 
@@ -348,7 +348,7 @@ export const WorkAreaInspectionView: React.FC<WorkAreaInspectionViewProps> = ({
       "Lokasi Inspeksi",
       "Rincian Area / Oil Trap",
       "Nama Karyawan",
-      "NIK Karyawan",
+      "NRP Karyawan",
       "Skor Kepatuhan (%)",
       "Status",
       "Jumlah Temuan",
@@ -872,7 +872,7 @@ export const WorkAreaInspectionView: React.FC<WorkAreaInspectionViewProps> = ({
                         <td className="py-3.5 px-4">
                           <span className="font-bold text-slate-800 block">{item.namaKaryawan}</span>
                           <span className="text-[10px] text-slate-400 block font-mono">
-                            NIK: {item.nikKaryawan || "-"}
+                            NRP: {item.nikKaryawan || "-"}
                           </span>
                         </td>
                         <td className="py-3.5 px-4 text-center">
@@ -1159,7 +1159,7 @@ export const WorkAreaInspectionView: React.FC<WorkAreaInspectionViewProps> = ({
                     {selectedInspection.namaKaryawan}
                   </span>
                   <span className="text-[10px] text-slate-400 font-mono">
-                    NIK: {selectedInspection.nikKaryawan || "-"}
+                    NRP: {selectedInspection.nikKaryawan || "-"}
                   </span>
                 </div>
               </div>
