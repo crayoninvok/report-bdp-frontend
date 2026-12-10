@@ -31,10 +31,9 @@ import {
 } from "recharts";
 import {
   occupiedBuildingService,
+  OccupiedBuildingItem,
   OccupiedRoomItem,
   OccupiedRoomPicaItem,
-  MESS_BLOCK_TYPES,
-  DEFAULT_BLOCK_CAPACITY,
 } from "../services/occupiedBuildingService";
 import { manpowerService, MasterManpowerItem } from "../services/manpowerService";
 import { uploadHazardPhoto } from "../services/cloudinaryService";
@@ -77,7 +76,7 @@ const createEmptyRoomForm = (defaultSite: "MuaraPahu" | "Senyiur"): RoomFormStat
   statusKaryawan: "Onsite",
   noKamar: "",
   noBed: "",
-  blokTipe: "Staff",
+  blokTipe: "",
   kapasitas: "2",
   tglCheckIn: new Date().toISOString().slice(0, 10),
   rencanaCutiOut: "",
@@ -116,7 +115,15 @@ export const OccupiedBuildingView: React.FC<OccupiedBuildingViewProps> = ({ user
 
   const [rooms, setRooms] = useState<OccupiedRoomItem[]>([]);
   const [picas, setPicas] = useState<OccupiedRoomPicaItem[]>([]);
+  const [buildings, setBuildings] = useState<OccupiedBuildingItem[]>([]);
   const [loading, setLoading] = useState(true);
+
+  // Building Manager Modal
+  const [isBuildingModalOpen, setIsBuildingModalOpen] = useState(false);
+  const [buildingSite, setBuildingSite] = useState<"MuaraPahu" | "Senyiur">(defaultSite);
+  const [buildingName, setBuildingName] = useState("");
+  const [buildingCapacity, setBuildingCapacity] = useState("");
+  const [isSavingBuilding, setIsSavingBuilding] = useState(false);
 
   // Filters for Occupied Room tab
   const [dateFilter, setDateFilter] = useState("");
@@ -145,12 +152,14 @@ export const OccupiedBuildingView: React.FC<OccupiedBuildingViewProps> = ({ user
   const loadData = useCallback(async () => {
     setLoading(true);
     try {
-      const [roomData, picaData] = await Promise.all([
+      const [roomData, picaData, buildingData] = await Promise.all([
         occupiedBuildingService.getRooms(selectedSite),
         occupiedBuildingService.getPicas(selectedSite),
+        occupiedBuildingService.getBuildings(selectedSite),
       ]);
       setRooms(roomData);
       setPicas(picaData);
+      setBuildings(buildingData);
     } catch (err: any) {
       showError(err.message || "Gagal memuat data Occupied Building");
     } finally {
@@ -181,9 +190,19 @@ export const OccupiedBuildingView: React.FC<OccupiedBuildingViewProps> = ({ user
       .slice(0, 8);
   }, [manpowerList, roomForm.namaKaryawan]);
 
-  // KPI & Chart aggregations across the 6 Mess Block Types
+  // KPI & Chart aggregations from dynamic per-jobsite buildings + rooms
   const { kpi, chartData } = useMemo(() => {
-    const totalCapacity = Object.values(DEFAULT_BLOCK_CAPACITY).reduce((a, b) => a + b, 0);
+    const capMap = new Map<string, number>();
+    for (const b of buildings) {
+      capMap.set(b.namaBangunan, (capMap.get(b.namaBangunan) || 0) + (Number(b.kapasitas) || 0));
+    }
+    for (const r of rooms) {
+      if (r.blokTipe && !capMap.has(r.blokTipe)) {
+        capMap.set(r.blokTipe, 0);
+      }
+    }
+
+    const totalCapacity = Array.from(capMap.values()).reduce((a, b) => a + b, 0);
     const occupiedRooms = rooms.filter((r) => r.statusKamar === "Terisi").length;
     const notReadyRooms = rooms.filter((r) => r.readinessRoom === "Not Ready").length;
     const readyRooms = Math.max(0, totalCapacity - notReadyRooms);
@@ -191,10 +210,9 @@ export const OccupiedBuildingView: React.FC<OccupiedBuildingViewProps> = ({ user
     const occupiedRate =
       totalCapacity > 0 ? Math.round((occupiedRooms / totalCapacity) * 100) : 0;
     const readinessPct =
-      totalCapacity > 0 ? Number(((readyRooms / totalCapacity) * 100).toFixed(1)) : 100;
+      totalCapacity > 0 ? Number(((readyRooms / totalCapacity) * 100).toFixed(1)) : 0;
 
-    const perBlock = MESS_BLOCK_TYPES.map((blk) => {
-      const cap = DEFAULT_BLOCK_CAPACITY[blk] || 0;
+    const perBlock = Array.from(capMap.entries()).map(([blk, cap]) => {
       const blkRooms = rooms.filter((r) => r.blokTipe === blk);
       const occ = blkRooms.filter((r) => r.statusKamar === "Terisi").length;
       const notReady = blkRooms.filter((r) => r.readinessRoom === "Not Ready").length;
@@ -217,7 +235,58 @@ export const OccupiedBuildingView: React.FC<OccupiedBuildingViewProps> = ({ user
       },
       chartData: perBlock,
     };
-  }, [rooms]);
+  }, [buildings, rooms]);
+
+  const handleSaveBuilding = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!buildingName.trim()) {
+      showError("Nama bangunan wajib diisi.");
+      return;
+    }
+    setIsSavingBuilding(true);
+    try {
+      const saved = await occupiedBuildingService.saveBuilding({
+        jobSite: buildingSite,
+        namaBangunan: buildingName.trim(),
+        kapasitas: Math.max(0, Number(buildingCapacity) || 0),
+      });
+      setBuildings((prev) => {
+        const idx = prev.findIndex((b) => b.id === saved.id);
+        if (idx >= 0) {
+          const copy = [...prev];
+          copy[idx] = saved;
+          return copy;
+        }
+        return [...prev, saved];
+      });
+      setBuildingName("");
+      setBuildingCapacity("");
+      showSuccess(`Bangunan "${saved.namaBangunan}" berhasil disimpan.`);
+    } catch (err: any) {
+      showError(err.message || "Gagal menyimpan bangunan.");
+    } finally {
+      setIsSavingBuilding(false);
+    }
+  };
+
+  const handleDeleteBuilding = (b: OccupiedBuildingItem) => {
+    confirm({
+      title: "Hapus Nama Bangunan?",
+      message: `Bangunan "${b.namaBangunan}" (${b.jobSite === "Senyiur" ? "Senyiur" : "Muara Pahu"}) akan dihapus.`,
+      confirmText: "Hapus",
+      cancelText: "Batal",
+      type: "danger",
+      onConfirm: async () => {
+        try {
+          await occupiedBuildingService.deleteBuilding(b.id);
+          setBuildings((prev) => prev.filter((x) => x.id !== b.id));
+          showSuccess(`Bangunan "${b.namaBangunan}" berhasil dihapus.`);
+        } catch (err: any) {
+          showError(err.message || "Gagal menghapus bangunan.");
+        }
+      },
+    });
+  };
 
   const filteredRooms = useMemo(() => {
     return rooms.filter((r) => {
@@ -264,7 +333,7 @@ export const OccupiedBuildingView: React.FC<OccupiedBuildingViewProps> = ({ user
       statusKaryawan: item.statusKaryawan || "Onsite",
       noKamar: item.noKamar || "",
       noBed: item.noBed || "",
-      blokTipe: item.blokTipe || "Staff",
+      blokTipe: item.blokTipe || "",
       kapasitas: String(item.kapasitas || 2),
       tglCheckIn: item.tglCheckIn || "",
       rencanaCutiOut: item.rencanaCutiOut || "",
@@ -445,6 +514,17 @@ export const OccupiedBuildingView: React.FC<OccupiedBuildingViewProps> = ({ user
         <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
+            onClick={() => {
+              setBuildingSite(selectedSite === "ALL" ? defaultSite : selectedSite);
+              setIsBuildingModalOpen(true);
+            }}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-bold cursor-pointer"
+          >
+            <Building2 size={14} />
+            Kelola Bangunan
+          </button>
+          <button
+            type="button"
             onClick={openCreateRoom}
             className="flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#e95623] hover:bg-[#d14a1b] text-white text-xs font-bold shadow-xs cursor-pointer"
           >
@@ -535,21 +615,37 @@ export const OccupiedBuildingView: React.FC<OccupiedBuildingViewProps> = ({ user
             </h2>
           </div>
           <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} margin={{ top: 20, right: 12, left: 0, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="capacity" name="Capacity" fill="#94a3b8" radius={[4, 4, 0, 0]}>
-                  <LabelList dataKey="capacity" position="top" style={{ fontSize: 10, fontWeight: 700 }} />
-                </Bar>
-                <Bar dataKey="occupied" name="Occupied Rooms" fill="#ea580c" radius={[4, 4, 0, 0]}>
-                  <LabelList dataKey="occupied" position="top" style={{ fontSize: 10, fontWeight: 700 }} />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+            {chartData.length === 0 ? (
+              <div className="h-full flex flex-col items-center justify-center text-center text-xs text-slate-400 gap-2">
+                <span>Belum ada data bangunan untuk site ini.</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBuildingSite(selectedSite === "ALL" ? defaultSite : selectedSite);
+                    setIsBuildingModalOpen(true);
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer"
+                >
+                  + Tambah Nama Bangunan
+                </button>
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 20, right: 12, left: 0, bottom: 5 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="name" tick={{ fontSize: 10 }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
+                  <Tooltip />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                  <Bar dataKey="capacity" name="Capacity" fill="#94a3b8" radius={[4, 4, 0, 0]}>
+                    <LabelList dataKey="capacity" position="top" style={{ fontSize: 10, fontWeight: 700 }} />
+                  </Bar>
+                  <Bar dataKey="occupied" name="Occupied Rooms" fill="#ea580c" radius={[4, 4, 0, 0]}>
+                    <LabelList dataKey="occupied" position="top" style={{ fontSize: 10, fontWeight: 700 }} />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
 
@@ -561,21 +657,37 @@ export const OccupiedBuildingView: React.FC<OccupiedBuildingViewProps> = ({ user
             </h2>
           </div>
           <div className="h-64">
-            <ResponsiveContainer width="100%" height="100%">
-              <BarChart data={chartData} margin={{ top: 20, right: 12, left: 0, bottom: 5 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
-                <XAxis dataKey="name" tick={{ fontSize: 10 }} />
-                <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
-                <Tooltip />
-                <Legend wrapperStyle={{ fontSize: 11 }} />
-                <Bar dataKey="capacity" name="Capacity" fill="#475569" radius={[4, 4, 0, 0]}>
-                  <LabelList dataKey="capacity" position="top" style={{ fontSize: 10, fontWeight: 700 }} />
-                </Bar>
-                <Bar dataKey="readiness" name="Room Readiness" fill="#10b981" radius={[4, 4, 0, 0]}>
-                  <LabelList dataKey="readiness" position="top" style={{ fontSize: 10, fontWeight: 700 }} />
-                </Bar>
-              </BarChart>
-            </ResponsiveContainer>
+            {chartData.length === 0 ? (
+              <div className="h-full flex flex-col items-center justify-center text-center text-xs text-slate-400 gap-2">
+                <span>Belum ada data bangunan untuk site ini.</span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setBuildingSite(selectedSite === "ALL" ? defaultSite : selectedSite);
+                    setIsBuildingModalOpen(true);
+                  }}
+                  className="px-3 py-1.5 rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 font-bold cursor-pointer"
+                >
+                  + Tambah Nama Bangunan
+                </button>
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={chartData} margin={{ top: 20, right: 12, left: 0, bottom: 5 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="name" tick={{ fontSize: 10 }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 10 }} />
+                  <Tooltip />
+                  <Legend wrapperStyle={{ fontSize: 11 }} />
+                  <Bar dataKey="capacity" name="Capacity" fill="#475569" radius={[4, 4, 0, 0]}>
+                    <LabelList dataKey="capacity" position="top" style={{ fontSize: 10, fontWeight: 700 }} />
+                  </Bar>
+                  <Bar dataKey="readiness" name="Room Readiness" fill="#10b981" radius={[4, 4, 0, 0]}>
+                    <LabelList dataKey="readiness" position="top" style={{ fontSize: 10, fontWeight: 700 }} />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            )}
           </div>
         </div>
       </div>
@@ -1027,18 +1139,22 @@ export const OccupiedBuildingView: React.FC<OccupiedBuildingViewProps> = ({ user
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Blok &amp; Tipe</label>
-                  <select
+                  <label className="block font-bold text-slate-700 mb-1">Blok &amp; Tipe / Bangunan</label>
+                  <input
+                    type="text"
+                    list="occupied-building-list"
                     value={roomForm.blokTipe}
                     onChange={(e) => setRoomForm((p) => ({ ...p, blokTipe: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:outline-hidden"
-                  >
-                    {MESS_BLOCK_TYPES.map((b) => (
-                      <option key={b} value={b}>
-                        {b}
-                      </option>
-                    ))}
-                  </select>
+                    placeholder="Pilih atau ketik nama bangunan..."
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-1 focus:ring-[#e95623]"
+                  />
+                  <datalist id="occupied-building-list">
+                    {buildings
+                      .filter((b) => b.jobSite === roomForm.jobSite)
+                      .map((b) => (
+                        <option key={b.id} value={b.namaBangunan} />
+                      ))}
+                  </datalist>
                 </div>
                 <div>
                   <label className="block font-bold text-slate-700 mb-1">Kapasitas</label>
@@ -1315,6 +1431,113 @@ export const OccupiedBuildingView: React.FC<OccupiedBuildingViewProps> = ({ user
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Kelola Bangunan per Jobsite */}
+      {isBuildingModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xl max-h-[88vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+              <div className="flex items-center gap-2">
+                <Building2 size={18} className="text-[#e95623]" />
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900">
+                    Kelola Nama Bangunan &amp; Kapasitas
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Input daftar bangunan sesuai jobsite masing-masing
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsBuildingModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-4 text-xs">
+              <form onSubmit={handleSaveBuilding} className="grid grid-cols-1 sm:grid-cols-4 gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <select
+                  value={buildingSite}
+                  onChange={(e) => setBuildingSite(e.target.value as "MuaraPahu" | "Senyiur")}
+                  className="px-2.5 py-2 rounded-xl border border-slate-200 bg-white focus:outline-hidden"
+                >
+                  <option value="MuaraPahu">Muara Pahu</option>
+                  <option value="Senyiur">Senyiur</option>
+                </select>
+                <input
+                  type="text"
+                  required
+                  value={buildingName}
+                  onChange={(e) => setBuildingName(e.target.value)}
+                  placeholder="Nama Bangunan (e.g. Mess Staff)"
+                  className="sm:col-span-2 px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:ring-1 focus:ring-[#e95623]"
+                />
+                <div className="flex gap-1.5">
+                  <input
+                    type="number"
+                    min={0}
+                    value={buildingCapacity}
+                    onChange={(e) => setBuildingCapacity(e.target.value)}
+                    placeholder="Kap."
+                    className="w-20 px-2.5 py-2 rounded-xl border border-slate-200 bg-white focus:outline-hidden"
+                  />
+                  <button
+                    type="submit"
+                    disabled={isSavingBuilding}
+                    className="flex-1 px-3 py-2 rounded-xl bg-[#e95623] hover:bg-[#d14a1b] text-white font-bold cursor-pointer disabled:opacity-50"
+                  >
+                    {isSavingBuilding ? "..." : "Simpan"}
+                  </button>
+                </div>
+              </form>
+
+              <div className="rounded-xl border border-slate-200 overflow-hidden">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-slate-100 text-[11px] font-bold text-slate-600">
+                      <th className="py-2 px-3">Jobsite</th>
+                      <th className="py-2 px-3">Nama Bangunan</th>
+                      <th className="py-2 px-3 text-center">Kapasitas</th>
+                      <th className="py-2 px-3 text-center">Aksi</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-slate-100">
+                    {buildings.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="py-6 text-center text-slate-400">
+                          Belum ada nama bangunan terdaftar.
+                        </td>
+                      </tr>
+                    ) : (
+                      buildings.map((b) => (
+                        <tr key={b.id} className="hover:bg-slate-50">
+                          <td className="py-2 px-3 font-semibold text-slate-600">
+                            {b.jobSite === "Senyiur" ? "Senyiur" : "Muara Pahu"}
+                          </td>
+                          <td className="py-2 px-3 font-bold text-slate-900">{b.namaBangunan}</td>
+                          <td className="py-2 px-3 text-center font-bold">{b.kapasitas}</td>
+                          <td className="py-2 px-3 text-center">
+                            <button
+                              type="button"
+                              onClick={() => handleDeleteBuilding(b)}
+                              className="px-2 py-1 rounded-lg bg-rose-50 text-rose-600 hover:bg-rose-100 text-[11px] font-bold cursor-pointer"
+                            >
+                              Hapus
+                            </button>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
           </div>
         </div>
       )}

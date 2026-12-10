@@ -2,23 +2,14 @@
 
 import { API_BASE_URL } from "./apiConfig";
 
-export const MESS_BLOCK_TYPES = [
-  "Staff",
-  "Non Staff 1",
-  "Non Staff 2",
-  "Srikandi",
-  "Operator 1",
-  "Operator 2",
-] as const;
-
-export const DEFAULT_BLOCK_CAPACITY: Record<string, number> = {
-  Staff: 40,
-  "Non Staff 1": 96,
-  "Non Staff 2": 96,
-  Srikandi: 20,
-  "Operator 1": 80,
-  "Operator 2": 80,
-};
+export interface OccupiedBuildingItem {
+  id: string;
+  jobSite: "MuaraPahu" | "Senyiur" | string;
+  namaBangunan: string;
+  kapasitas: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
 
 export interface OccupiedRoomItem {
   id: string;
@@ -146,6 +137,43 @@ export const occupiedBuildingService = {
     const json = await res.json().catch(() => null);
     if (!res.ok || !json?.success) {
       throw new Error(json?.error || `Gagal menghapus PICA Room (HTTP ${res.status})`);
+    }
+  },
+
+  async getBuildings(site: "MuaraPahu" | "Senyiur" | "ALL" = "ALL"): Promise<OccupiedBuildingItem[]> {
+    const query = site !== "ALL" ? `?site=${encodeURIComponent(site)}` : "";
+    const res = await fetch(`${API_BASE_URL}/occupied-building/buildings${query}`);
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.success) {
+      throw new Error(json?.error || `Gagal mengambil data bangunan (HTTP ${res.status})`);
+    }
+    return Array.isArray(json.data) ? json.data : [];
+  },
+
+  async saveBuilding(payload: {
+    jobSite: "MuaraPahu" | "Senyiur";
+    namaBangunan: string;
+    kapasitas: number;
+  }): Promise<OccupiedBuildingItem> {
+    const res = await fetch(`${API_BASE_URL}/occupied-building/buildings`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.success || !json?.data) {
+      throw new Error(json?.error || `Gagal menyimpan data bangunan (HTTP ${res.status})`);
+    }
+    return json.data;
+  },
+
+  async deleteBuilding(id: string): Promise<void> {
+    const res = await fetch(`${API_BASE_URL}/occupied-building/buildings/${encodeURIComponent(id)}`, {
+      method: "DELETE",
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.success) {
+      throw new Error(json?.error || `Gagal menghapus bangunan (HTTP ${res.status})`);
     }
   },
 };
