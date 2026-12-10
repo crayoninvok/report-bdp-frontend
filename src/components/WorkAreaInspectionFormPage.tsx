@@ -39,6 +39,7 @@ import {
   OilTrapChecklistAnswer,
 } from "../services/workAreaInspectionService";
 import { manpowerService, MasterManpowerItem } from "../services/manpowerService";
+import { uploadHazardPhoto } from "../services/cloudinaryService";
 import { useNotification } from "../context/NotificationContext";
 import { WORK_AREA_CHECKLISTS, ChecklistMode } from "../data/workAreaChecklists";
 
@@ -104,6 +105,7 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
 
   // Photo / Evidence
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const [photoFile, setPhotoFile] = useState<File | null>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   // Manpower Autocomplete
@@ -203,6 +205,7 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
       alert("Ukuran file maksimal 10 MB.");
       return;
     }
+    setPhotoFile(file);
     const reader = new FileReader();
     reader.onload = () => {
       setPhotoPreview(reader.result as string);
@@ -309,6 +312,15 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
         ? lokasiOilTrap.trim()
         : lokasiSpesifik.trim() || `${lokasiInspeksi} ${project}`;
 
+      // Upload documentation photo to Cloudinary first so we don't send multi-MB base64 JSON
+      let uploadedPhotoUrl: string | undefined = undefined;
+      if (photoFile) {
+        const uploaded = await uploadHazardPhoto(photoFile, "bdp-reportapp/she-inspections");
+        uploadedPhotoUrl = uploaded.secure_url;
+      } else if (photoPreview && !photoPreview.startsWith("data:")) {
+        uploadedPhotoUrl = photoPreview;
+      }
+
       const created = await workAreaInspectionService.create({
         namaKaryawan: namaKaryawan.trim(),
         nikKaryawan: nikKaryawan.trim(),
@@ -318,7 +330,7 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
         project,
         lokasiOilTrap: isOilTrap ? lokasiOilTrap.trim() : undefined,
         oilTrapAnswers: answersFormatted,
-        dokumentasiInspeksi: photoPreview || undefined,
+        dokumentasiInspeksi: uploadedPhotoUrl,
         jobSite: project === "SENYIUR" ? "Senyiur" : "MuaraPahu",
         areaName: areaDisplayName,
         time: timeStr,
@@ -345,6 +357,7 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
     setIsSubmittedSuccess(false);
     setCreatedDocNumber("");
     setPhotoPreview(null);
+    setPhotoFile(null);
     setLokasiOilTrap("");
     setDepartemenArea("");
     setPenanggungJawabArea("");
@@ -1095,7 +1108,10 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
               />
               <button
                 type="button"
-                onClick={() => setPhotoPreview(null)}
+                onClick={() => {
+                  setPhotoPreview(null);
+                  setPhotoFile(null);
+                }}
                 className="absolute top-2 right-2 p-1.5 rounded-xl bg-black/60 hover:bg-rose-600 text-white transition-colors"
                 title="Hapus foto"
               >
