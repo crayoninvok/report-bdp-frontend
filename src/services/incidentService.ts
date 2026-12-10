@@ -4,11 +4,11 @@ import { API_BASE_URL } from "./apiConfig";
 
 export const INCIDENT_CATEGORIES = [
   "Near Miss",
-  "First Aid (FAC)",
-  "Medical Treatment (MTC)",
-  "Restricted Work (RWC)",
-  "Lost Time Injury (LTI)",
   "Property Damage",
+  "First Aid (FAI)",
+  "Medical Treatment (MTI)",
+  "LTI",
+  "Traffic",
   "Environmental",
   "Fatality",
 ] as const;
@@ -53,6 +53,8 @@ export interface IncidentReportItem {
   namaPelapor: string;
   nrpPelapor?: string | null;
   akarMasalah?: string | null;
+  penyebabLangsung?: string | null;
+  penyebabTidakLangsung?: string | null;
   tindakanSegera?: string | null;
   tindakanPerbaikan?: string | null;
   picPerbaikan?: string | null;
@@ -62,6 +64,8 @@ export interface IncidentReportItem {
   dokumentasi?: string | null;
   dokumentasiPerbaikan?: string | null;
   kerugianEstimasi?: string | null;
+  totalCost?: number;
+  hariKerjaHilang?: number;
   createdAt: string;
   updatedAt?: string;
 }

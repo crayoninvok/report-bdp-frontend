@@ -8,26 +8,39 @@ import {
   Filter,
   FileSpreadsheet,
   RefreshCw,
-  Building2,
   Calendar,
-  Clock,
-  User,
-  CheckCircle2,
-  Clock3,
   Eye,
   Pencil,
   Trash2,
   X,
-  MapPin,
   UploadCloud,
   ZoomIn,
   Loader2,
   ChevronLeft,
   ChevronRight,
   ShieldAlert,
-  Truck,
   FileText,
+  Clock3,
+  CheckCircle2,
+  Coins,
+  Activity,
 } from "lucide-react";
+import {
+  ResponsiveContainer,
+  BarChart,
+  Bar,
+  XAxis,
+  YAxis,
+  CartesianGrid,
+  Tooltip,
+  LabelList,
+  ComposedChart,
+  Area,
+  Line,
+  PieChart,
+  Pie,
+  Cell,
+} from "recharts";
 import * as XLSX from "xlsx";
 import {
   incidentService,
@@ -45,58 +58,102 @@ interface IncidentReportViewProps {
   user: any;
 }
 
+const CHART_COLORS = [
+  "#2563eb",
+  "#22c55e",
+  "#f59e0b",
+  "#14b8a6",
+  "#e11d48",
+  "#8b5cf6",
+  "#ec4899",
+  "#64748b",
+];
+
+const QUICK_DEPTS = ["Plant", "HRGA", "Operation", "Engineering", "HSE"] as const;
+const QUICK_TYPES = [
+  "Near Miss",
+  "Property Damage",
+  "First Aid (FAI)",
+  "Medical Treatment (MTI)",
+  "LTI",
+  "Traffic",
+] as const;
+
+function formatRupiah(amount: number): string {
+  return `Rp ${Math.round(amount || 0).toLocaleString("id-ID")}`;
+}
+
+function formatShortCost(amount: number): string {
+  if (!amount) return "Rp 0";
+  if (amount >= 1_000_000) {
+    const jt = amount / 1_000_000;
+    return `Rp ${jt % 1 === 0 ? jt.toFixed(0) : jt.toFixed(1)} Juta`;
+  }
+  if (amount >= 1_000) {
+    return `Rp ${Math.round(amount / 1_000)} Rb`;
+  }
+  return `Rp ${Math.round(amount)}`;
+}
+
+function formatDateID(dateStr?: string): string {
+  if (!dateStr) return "-";
+  const clean = dateStr.slice(0, 10);
+  const parts = clean.split("-");
+  if (parts.length === 3) return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  return dateStr;
+}
+
 interface IncidentFormState {
   jobSite: "MuaraPahu" | "Senyiur";
   tanggalKejadian: string;
-  waktuKejadian: string;
-  shift: string;
   lokasiKejadian: string;
-  detailLokasi: string;
+  departemenTerkait: string;
   kategoriInsiden: string;
   tingkatKeparahan: string;
   judulInsiden: string;
   kronologiKejadian: string;
+  akarMasalah: string;
+  penyebabLangsung: string;
+  penyebabTidakLangsung: string;
   korbanTerlibat: string;
   unitTerlibat: string;
-  departemenTerkait: string;
   namaPelapor: string;
   nrpPelapor: string;
-  akarMasalah: string;
+  totalCost: string;
+  hariKerjaHilang: string;
+  status: string;
   tindakanSegera: string;
   tindakanPerbaikan: string;
   picPerbaikan: string;
-  targetSelesai: string;
-  status: string;
-  kerugianEstimasi: string;
   dokumentasi: string;
-  dokumentasiPerbaikan: string;
 }
 
-const createEmptyForm = (defaultSite: "MuaraPahu" | "Senyiur"): IncidentFormState => ({
+const createEmptyForm = (
+  defaultSite: "MuaraPahu" | "Senyiur",
+  defaultUser?: any
+): IncidentFormState => ({
   jobSite: defaultSite,
   tanggalKejadian: new Date().toISOString().slice(0, 10),
-  waktuKejadian: new Date().toTimeString().slice(0, 5),
-  shift: "Shift 1",
   lokasiKejadian: "",
-  detailLokasi: "",
+  departemenTerkait: "Operation",
   kategoriInsiden: "Near Miss",
   tingkatKeparahan: "Ringan",
   judulInsiden: "",
   kronologiKejadian: "",
-  korbanTerlibat: "",
-  unitTerlibat: "",
-  departemenTerkait: "Operation",
-  namaPelapor: "",
-  nrpPelapor: "",
   akarMasalah: "",
+  penyebabLangsung: "",
+  penyebabTidakLangsung: "",
+  korbanTerlibat: "Nihil",
+  unitTerlibat: "",
+  namaPelapor: defaultUser?.name || "Admin SHE",
+  nrpPelapor: defaultUser?.nik || "",
+  totalCost: "",
+  hariKerjaHilang: "0",
+  status: "OPEN",
   tindakanSegera: "",
   tindakanPerbaikan: "",
   picPerbaikan: "",
-  targetSelesai: "",
-  status: "OPEN",
-  kerugianEstimasi: "",
   dokumentasi: "",
-  dokumentasiPerbaikan: "",
 });
 
 export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) => {
@@ -107,7 +164,8 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
 
   const [incidents, setIncidents] = useState<IncidentReportItem[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedSite, setSelectedSite] = useState<"MuaraPahu" | "Senyiur" | "ALL">(defaultSite);
+  const [selectedSite, setSelectedSite] = useState<"MuaraPahu" | "Senyiur" | "ALL">("ALL");
+  const [totalJamKerja, setTotalJamKerja] = useState<number>(1_000_000);
 
   // Filters
   const [searchQuery, setSearchQuery] = useState("");
@@ -128,14 +186,12 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
   const [lightboxUrl, setLightboxUrl] = useState<string | null>(null);
 
   // Form State
-  const [form, setForm] = useState<IncidentFormState>(() => createEmptyForm(defaultSite));
+  const [form, setForm] = useState<IncidentFormState>(() => createEmptyForm(defaultSite, user));
   const [isSubmitting, setIsSubmitting] = useState(false);
-  const [uploadingBefore, setUploadingBefore] = useState(false);
-  const [uploadingAfter, setUploadingAfter] = useState(false);
+  const [uploadingPhoto, setUploadingPhoto] = useState(false);
 
-  // Manpower Autocomplete
+  // Manpower for Korban selector
   const [manpowerList, setManpowerList] = useState<MasterManpowerItem[]>([]);
-  const [showPelaporDropdown, setShowPelaporDropdown] = useState(false);
 
   const loadIncidents = useCallback(async () => {
     setLoading(true);
@@ -160,18 +216,6 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
       .catch(() => {});
   }, []);
 
-  const filteredPelapor = useMemo(() => {
-    const q = form.namaPelapor.trim().toLowerCase();
-    if (!q) return manpowerList.slice(0, 8);
-    return manpowerList
-      .filter(
-        (m) =>
-          (m.fullName || "").toLowerCase().includes(q) ||
-          (m.employeeId || m.nik || "").toLowerCase().includes(q)
-      )
-      .slice(0, 8);
-  }, [manpowerList, form.namaPelapor]);
-
   const filteredIncidents = useMemo(() => {
     return incidents.filter((item) => {
       if (statusFilter !== "ALL" && item.status.toUpperCase() !== statusFilter) return false;
@@ -189,13 +233,15 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
         const hay = [
           item.incidentNumber,
           item.judulInsiden,
+          item.kronologiKejadian,
           item.lokasiKejadian,
           item.kategoriInsiden,
-          item.namaPelapor,
-          item.nrpPelapor,
+          item.akarMasalah,
+          item.penyebabLangsung,
+          item.penyebabTidakLangsung,
           item.korbanTerlibat,
-          item.unitTerlibat,
           item.departemenTerkait,
+          item.namaPelapor,
         ]
           .filter(Boolean)
           .join(" ")
@@ -235,21 +281,94 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
     return filteredIncidents.slice(start, start + pageSize);
   }, [filteredIncidents, safePage, pageSize]);
 
-  // Summary Stats
-  const stats = useMemo(() => {
+  // 10 KPI Metrics
+  const kpi = useMemo(() => {
     const total = incidents.length;
-    const openCount = incidents.filter((i) => i.status === "OPEN").length;
-    const investigasiCount = incidents.filter((i) => i.status === "INVESTIGASI").length;
-    const closedCount = incidents.filter((i) => i.status === "CLOSE").length;
-    const seriousCount = incidents.filter((i) =>
-      ["Lost Time Injury (LTI)", "Fatality", "Property Damage"].includes(i.kategoriInsiden)
+    const normCat = (s: string) => (s || "").toUpperCase();
+    const fatality = incidents.filter((i) => normCat(i.kategoriInsiden).includes("FATALITY")).length;
+    const lti = incidents.filter(
+      (i) => normCat(i.kategoriInsiden) === "LTI" || normCat(i.kategoriInsiden).includes("LOST TIME")
     ).length;
-    return { total, openCount, investigasiCount, closedCount, seriousCount };
+    const mti = incidents.filter(
+      (i) => normCat(i.kategoriInsiden).includes("MTI") || normCat(i.kategoriInsiden).includes("MEDICAL")
+    ).length;
+    const firstAid = incidents.filter(
+      (i) => normCat(i.kategoriInsiden).includes("FIRST AID") || normCat(i.kategoriInsiden).includes("FAI") || normCat(i.kategoriInsiden).includes("FAC")
+    ).length;
+    const propDamage = incidents.filter((i) =>
+      normCat(i.kategoriInsiden).includes("PROPERTY DAMAGE")
+    ).length;
+    const nearmiss = incidents.filter((i) => normCat(i.kategoriInsiden).includes("NEAR")).length;
+
+    const totalHariHilang = incidents.reduce((acc, i) => acc + (Number(i.hariKerjaHilang) || 0), 0);
+    const jam = totalJamKerja > 0 ? totalJamKerja : 1_000_000;
+    const ltifr = Number(((lti / jam) * 1_000_000).toFixed(2));
+    const ltisr = Number(((totalHariHilang / jam) * 1_000_000).toFixed(2));
+    const totalCost = incidents.reduce((acc, i) => acc + (Number(i.totalCost) || 0), 0);
+
+    return {
+      total,
+      fatality,
+      lti,
+      mti,
+      firstAid,
+      propDamage,
+      nearmiss,
+      ltifr,
+      ltisr,
+      totalCost,
+    };
+  }, [incidents, totalJamKerja]);
+
+  // Chart 1 & 2: Yearly Trend (Incidents & Total Cost + Avg Cost)
+  const yearlyTrend = useMemo(() => {
+    const map = new Map<string, { year: string; count: number; totalCost: number }>();
+    for (const item of incidents) {
+      const yr = (item.tanggalKejadian || "").slice(0, 4) || String(new Date().getFullYear());
+      const prev = map.get(yr) || { year: yr, count: 0, totalCost: 0 };
+      prev.count += 1;
+      prev.totalCost += Number(item.totalCost) || 0;
+      map.set(yr, prev);
+    }
+    return Array.from(map.values())
+      .sort((a, b) => a.year.localeCompare(b.year))
+      .map((r) => ({
+        year: r.year,
+        count: r.count,
+        totalCost: r.totalCost,
+        avgCost: r.count > 0 ? Math.round(r.totalCost / r.count) : 0,
+      }));
+  }, [incidents]);
+
+  // Chart 3: By Departemen
+  const deptBreakdown = useMemo(() => {
+    const map = new Map<string, { name: string; count: number; cost: number }>();
+    for (const item of incidents) {
+      const dept = item.departemenTerkait?.trim() || "Lainnya";
+      const prev = map.get(dept) || { name: dept, count: 0, cost: 0 };
+      prev.count += 1;
+      prev.cost += Number(item.totalCost) || 0;
+      map.set(dept, prev);
+    }
+    return Array.from(map.values()).sort((a, b) => b.count - a.count);
+  }, [incidents]);
+
+  // Chart 4: By Tipe Insiden
+  const typeBreakdown = useMemo(() => {
+    const map = new Map<string, { name: string; count: number; cost: number }>();
+    for (const item of incidents) {
+      const tipe = item.kategoriInsiden?.trim() || "Lainnya";
+      const prev = map.get(tipe) || { name: tipe, count: 0, cost: 0 };
+      prev.count += 1;
+      prev.cost += Number(item.totalCost) || 0;
+      map.set(tipe, prev);
+    }
+    return Array.from(map.values()).sort((a, b) => b.count - a.count);
   }, [incidents]);
 
   const openCreateModal = () => {
     setEditingItem(null);
-    setForm(createEmptyForm(selectedSite === "ALL" ? defaultSite : selectedSite));
+    setForm(createEmptyForm(selectedSite === "ALL" ? defaultSite : selectedSite, user));
     setIsFormOpen(true);
   };
 
@@ -258,85 +377,79 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
     setForm({
       jobSite: item.jobSite === "Senyiur" ? "Senyiur" : "MuaraPahu",
       tanggalKejadian: item.tanggalKejadian || new Date().toISOString().slice(0, 10),
-      waktuKejadian: item.waktuKejadian || "",
-      shift: item.shift || "Shift 1",
       lokasiKejadian: item.lokasiKejadian || "",
-      detailLokasi: item.detailLokasi || "",
+      departemenTerkait: item.departemenTerkait || "Operation",
       kategoriInsiden: item.kategoriInsiden || "Near Miss",
       tingkatKeparahan: item.tingkatKeparahan || "Ringan",
       judulInsiden: item.judulInsiden || "",
       kronologiKejadian: item.kronologiKejadian || "",
-      korbanTerlibat: item.korbanTerlibat || "",
-      unitTerlibat: item.unitTerlibat || "",
-      departemenTerkait: item.departemenTerkait || "Operation",
-      namaPelapor: item.namaPelapor || "",
-      nrpPelapor: item.nrpPelapor || "",
       akarMasalah: item.akarMasalah || "",
+      penyebabLangsung: item.penyebabLangsung || "",
+      penyebabTidakLangsung: item.penyebabTidakLangsung || "",
+      korbanTerlibat: item.korbanTerlibat || "Nihil",
+      unitTerlibat: item.unitTerlibat || "",
+      namaPelapor: item.namaPelapor || user?.name || "Admin SHE",
+      nrpPelapor: item.nrpPelapor || "",
+      totalCost: item.totalCost ? String(item.totalCost) : "",
+      hariKerjaHilang: item.hariKerjaHilang ? String(item.hariKerjaHilang) : "0",
+      status: item.status || "OPEN",
       tindakanSegera: item.tindakanSegera || "",
       tindakanPerbaikan: item.tindakanPerbaikan || "",
       picPerbaikan: item.picPerbaikan || "",
-      targetSelesai: item.targetSelesai || "",
-      status: item.status || "OPEN",
-      kerugianEstimasi: item.kerugianEstimasi || "",
       dokumentasi: item.dokumentasi || "",
-      dokumentasiPerbaikan: item.dokumentasiPerbaikan || "",
     });
     setIsFormOpen(true);
   };
 
-  const handlePhotoUpload = async (
-    e: React.ChangeEvent<HTMLInputElement>,
-    target: "dokumentasi" | "dokumentasiPerbaikan"
-  ) => {
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
     if (!file) return;
-    const setBusy = target === "dokumentasi" ? setUploadingBefore : setUploadingAfter;
-    setBusy(true);
+    setUploadingPhoto(true);
     try {
       const res = await uploadHazardPhoto(file, "bdp-reportapp/she-incidents");
-      setForm((prev) => ({ ...prev, [target]: res.secure_url }));
+      setForm((prev) => ({ ...prev, dokumentasi: res.secure_url }));
       showSuccess("Foto dokumentasi berhasil diunggah.");
     } catch (err: any) {
       showError(err.message || "Gagal mengunggah foto.");
     } finally {
-      setBusy(false);
+      setUploadingPhoto(false);
       e.target.value = "";
     }
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!form.judulInsiden.trim()) {
-      showError("Judul Insiden wajib diisi.");
-      return;
-    }
     if (!form.lokasiKejadian.trim()) {
-      showError("Lokasi Kejadian wajib diisi.");
+      showError("Lokasi kejadian wajib diisi.");
       return;
     }
-    if (!form.namaPelapor.trim()) {
-      showError("Nama Pelapor wajib diisi.");
+    if (!form.kronologiKejadian.trim() && !form.judulInsiden.trim()) {
+      showError("Deskripsi insiden wajib diisi.");
       return;
     }
-    if (!form.kronologiKejadian.trim()) {
-      showError("Kronologi Kejadian wajib diisi.");
-      return;
-    }
+
+    const payload = {
+      ...form,
+      judulInsiden: form.judulInsiden.trim() || form.kronologiKejadian.trim().slice(0, 80),
+      kronologiKejadian: form.kronologiKejadian.trim() || form.judulInsiden.trim(),
+      totalCost: Number(String(form.totalCost).replace(/[^0-9.]/g, "")) || 0,
+      hariKerjaHilang: Number(form.hariKerjaHilang) || 0,
+    };
 
     setIsSubmitting(true);
     try {
       if (editingItem) {
-        const updated = await incidentService.update(editingItem.id, form);
+        const updated = await incidentService.update(editingItem.id, payload);
         setIncidents((prev) => prev.map((x) => (x.id === updated.id ? updated : x)));
-        showSuccess(`Incident Report ${updated.incidentNumber} berhasil diperbarui.`);
+        showSuccess(`Insiden ${updated.incidentNumber} berhasil diperbarui.`);
       } else {
-        const created = await incidentService.create(form);
+        const created = await incidentService.create(payload);
         setIncidents((prev) => [created, ...prev]);
-        showSuccess(`Incident Report ${created.incidentNumber} berhasil disimpan.`);
+        showSuccess(`Insiden ${created.incidentNumber} berhasil disimpan.`);
       }
       setIsFormOpen(false);
     } catch (err: any) {
-      showError(err.message || "Gagal menyimpan Incident Report.");
+      showError(err.message || "Gagal menyimpan laporan insiden.");
     } finally {
       setIsSubmitting(false);
     }
@@ -344,8 +457,8 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
 
   const handleDelete = (item: IncidentReportItem) => {
     confirm({
-      title: "Hapus Incident Report?",
-      message: `Data insiden ${item.incidentNumber} ("${item.judulInsiden}") akan dihapus permanen.`,
+      title: "Hapus Laporan Insiden?",
+      message: `Data insiden ${item.incidentNumber} akan dihapus permanen dari database.`,
       confirmText: "Hapus",
       cancelText: "Batal",
       type: "danger",
@@ -353,9 +466,9 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
         try {
           await incidentService.remove(item.id);
           setIncidents((prev) => prev.filter((x) => x.id !== item.id));
-          showSuccess(`Incident Report ${item.incidentNumber} berhasil dihapus.`);
+          showSuccess(`Insiden ${item.incidentNumber} berhasil dihapus.`);
         } catch (err: any) {
-          showError(err.message || "Gagal menghapus Incident Report.");
+          showError(err.message || "Gagal menghapus insiden.");
         }
       },
     });
@@ -368,76 +481,60 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
     }
     const rows = filteredIncidents.map((item, idx) => ({
       No: idx + 1,
-      "No. Insiden": item.incidentNumber,
+      ID: item.incidentNumber,
+      Tanggal: formatDateID(item.tanggalKejadian),
       Site: item.jobSite === "Senyiur" ? "Senyiur" : "Muara Pahu",
-      "Tanggal Kejadian": item.tanggalKejadian,
-      Waktu: item.waktuKejadian || "-",
-      Shift: item.shift || "-",
-      Kategori: item.kategoriInsiden,
-      "Tingkat Keparahan": item.tingkatKeparahan,
-      "Judul Insiden": item.judulInsiden,
-      "Lokasi Kejadian": item.lokasiKejadian,
-      "Detail Lokasi": item.detailLokasi || "-",
+      Lokasi: item.lokasiKejadian,
       Departemen: item.departemenTerkait || "-",
-      "Unit Terlibat": item.unitTerlibat || "-",
-      "Korban Terlibat": item.korbanTerlibat || "-",
-      Pelapor: item.namaPelapor,
-      NRP: item.nrpPelapor || "-",
-      Kronologi: item.kronologiKejadian,
-      "Akar Masalah": item.akarMasalah || "-",
-      "Tindakan Segera": item.tindakanSegera || "-",
-      "Tindakan Perbaikan (CAPA)": item.tindakanPerbaikan || "-",
-      PIC: item.picPerbaikan || "-",
-      "Target Selesai": item.targetSelesai || "-",
-      "Tanggal Selesai": item.tanggalSelesai || "-",
+      "Tipe Insiden": item.kategoriInsiden,
+      "Deskripsi Insiden": item.kronologiKejadian || item.judulInsiden,
+      Penyebab: item.akarMasalah || "-",
+      "Korban (Victim)": item.korbanTerlibat || "Nihil",
+      "Penyebab Langsung": item.penyebabLangsung || "-",
+      "Penyebab Tidak Langsung": item.penyebabTidakLangsung || "-",
+      "Total Cost (RP)": Number(item.totalCost) || 0,
       Status: item.status,
-      "Estimasi Kerugian": item.kerugianEstimasi || "-",
     }));
     const ws = XLSX.utils.json_to_sheet(rows);
     const wb = XLSX.utils.book_new();
-    XLSX.utils.book_append_sheet(wb, ws, "Incident Report");
-    XLSX.writeFile(wb, `Incident_Report_${new Date().toISOString().slice(0, 10)}.xlsx`);
-    showSuccess("File Excel Incident Report berhasil diunduh.");
+    XLSX.utils.book_append_sheet(wb, ws, "Insiden Report");
+    XLSX.writeFile(wb, `Insiden_Report_${new Date().toISOString().slice(0, 10)}.xlsx`);
+    showSuccess("File Excel Insiden Report berhasil diunduh.");
   };
 
-  const statusBadgeClass = (st: string) => {
-    if (st === "CLOSE") return "bg-emerald-50 text-emerald-700 border-emerald-200";
-    if (st === "INVESTIGASI") return "bg-amber-50 text-amber-700 border-amber-200";
+  const statusLabel = (s: string) => {
+    if (s === "CLOSE") return "Close";
+    if (s === "INVESTIGASI") return "Investigasi";
+    return "Open";
+  };
+
+  const statusBadgeClass = (s: string) => {
+    if (s === "CLOSE") return "bg-emerald-50 text-emerald-700 border-emerald-200";
+    if (s === "INVESTIGASI") return "bg-amber-50 text-amber-700 border-amber-200";
     return "bg-rose-50 text-rose-700 border-rose-200";
-  };
-
-  const severityBadgeClass = (sev: string) => {
-    if (sev === "Kritis") return "bg-rose-600 text-white";
-    if (sev === "Berat") return "bg-orange-100 text-orange-800 border border-orange-200";
-    if (sev === "Sedang") return "bg-amber-100 text-amber-800 border border-amber-200";
-    return "bg-slate-100 text-slate-700 border border-slate-200";
   };
 
   return (
     <div className="space-y-4">
-      {/* Header Banner */}
-      <div className="bg-white rounded-2xl border border-slate-200/80 p-4 sm:p-5 shadow-2xs flex flex-col lg:flex-row lg:items-center justify-between gap-4">
-        <div className="flex items-start gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-rose-50 border border-rose-200 flex items-center justify-center text-rose-600 shrink-0">
-            <AlertTriangle size={22} />
+      {/* Dark Header Banner matching Mockup */}
+      <div className="bg-linear-to-r from-[#0b1324] via-[#111c33] to-[#1a2744] rounded-2xl p-5 shadow-md text-white flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+        <div>
+          <div className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-white/10 border border-white/15 text-[10px] font-bold tracking-wider uppercase text-orange-300 mb-2">
+            <ShieldAlert size={11} />
+            SAFETY, HEALTH &amp; ENVIRONMENT &bull; INCIDENT REPORT
           </div>
-          <div>
-            <h1 className="text-lg font-extrabold text-slate-900 tracking-tight">
-              Incident Report &amp; Investigation
-            </h1>
-            <p className="text-xs text-slate-500 mt-0.5">
-              Pencatatan, investigasi akar masalah (RCA), dan monitoring tindak lanjut insiden K3LH
-            </p>
-          </div>
+          <h1 className="text-xl font-black tracking-tight">Insiden Report</h1>
+          <p className="text-xs text-slate-300 mt-0.5">
+            Kelola pelaporan insiden, klasifikasi tingkat keparahan, dan status investigasi di site
+          </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
-          {/* Site Filter */}
-          <div className="flex items-center bg-slate-100 p-1 rounded-xl border border-slate-200/80">
+          <div className="flex items-center bg-white/10 p-1 rounded-xl border border-white/15">
             {[
+              { id: "ALL", label: "Semua Site" },
               { id: "MuaraPahu", label: "Muara Pahu" },
               { id: "Senyiur", label: "Senyiur" },
-              { id: "ALL", label: "Semua Site" },
             ].map((s) => (
               <button
                 key={s.id}
@@ -445,8 +542,8 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
                 onClick={() => setSelectedSite(s.id as any)}
                 className={`px-3 py-1.5 rounded-lg text-xs font-bold transition-all cursor-pointer ${
                   selectedSite === s.id
-                    ? "bg-white text-slate-900 shadow-2xs"
-                    : "text-slate-500 hover:text-slate-800"
+                    ? "bg-[#e95623] text-white shadow-xs"
+                    : "text-slate-300 hover:text-white"
                 }`}
               >
                 {s.label}
@@ -457,10 +554,19 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
           <button
             type="button"
             onClick={handleExportExcel}
-            className="flex items-center gap-1.5 px-3 py-2 rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-700 hover:bg-emerald-100 text-xs font-bold transition-colors cursor-pointer"
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white text-slate-800 hover:bg-slate-100 text-xs font-bold transition-colors cursor-pointer"
           >
-            <FileSpreadsheet size={14} />
+            <FileSpreadsheet size={14} className="text-emerald-600" />
             Export Excel
+          </button>
+
+          <button
+            type="button"
+            onClick={loadIncidents}
+            className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-white/10 hover:bg-white/20 border border-white/15 text-white text-xs font-bold transition-colors cursor-pointer"
+          >
+            <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
+            Refresh
           </button>
 
           <button
@@ -469,66 +575,334 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
             className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#e95623] hover:bg-[#d14a1b] text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
           >
             <Plus size={14} />
-            Tambah Incident Report
+            Tambah Insiden
           </button>
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      {/* 10 KPI Cards (2 rows x 5 cards) */}
+      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+        {[
+          {
+            label: "Total Insiden",
+            value: `${kpi.total} Case`,
+            color: "text-slate-900",
+            bar: "bg-slate-800",
+            icon: FileText,
+            iconColor: "text-slate-400",
+          },
+          {
+            label: "Fatality",
+            value: `${kpi.fatality} Case`,
+            color: "text-rose-600",
+            bar: "bg-rose-500",
+            icon: AlertTriangle,
+            iconColor: "text-rose-400",
+          },
+          {
+            label: "LTI",
+            value: `${kpi.lti} Case`,
+            color: "text-amber-600",
+            bar: "bg-amber-500",
+            icon: ShieldAlert,
+            iconColor: "text-amber-400",
+          },
+          {
+            label: "MTI",
+            value: `${kpi.mti} Case`,
+            color: "text-pink-600",
+            bar: "bg-pink-500",
+            icon: Activity,
+            iconColor: "text-pink-400",
+          },
+          {
+            label: "First Aid",
+            value: `${kpi.firstAid} Case`,
+            color: "text-emerald-600",
+            bar: "bg-emerald-500",
+            icon: CheckCircle2,
+            iconColor: "text-emerald-400",
+          },
+          {
+            label: "Property Damage",
+            value: `${kpi.propDamage} Case`,
+            color: "text-slate-900",
+            bar: "bg-slate-800",
+            icon: FileText,
+            iconColor: "text-slate-400",
+          },
+          {
+            label: "Nearmiss",
+            value: `${kpi.nearmiss} Case`,
+            color: "text-orange-600",
+            bar: "bg-orange-500",
+            icon: AlertTriangle,
+            iconColor: "text-orange-400",
+          },
+          {
+            label: "LTIFR",
+            value: `${kpi.ltifr} Index`,
+            color: "text-amber-600",
+            bar: "bg-amber-500",
+            icon: Clock3,
+            iconColor: "text-amber-400",
+          },
+          {
+            label: "LTISR",
+            value: `${kpi.ltisr} Index`,
+            color: "text-pink-600",
+            bar: "bg-pink-500",
+            icon: Activity,
+            iconColor: "text-pink-400",
+          },
+          {
+            label: "Total Cost",
+            value: formatRupiah(kpi.totalCost),
+            color: "text-amber-600",
+            bar: "bg-emerald-500",
+            icon: Coins,
+            iconColor: "text-emerald-500",
+          },
+        ].map((card) => {
+          const Icon = card.icon;
+          return (
+            <div
+              key={card.label}
+              className="bg-white rounded-2xl border border-slate-200/80 p-3.5 shadow-2xs flex flex-col justify-between"
+            >
+              <div className="flex items-center justify-between">
+                <span className="text-[11px] font-bold text-slate-600">{card.label}</span>
+                <Icon size={14} className={card.iconColor} />
+              </div>
+              <div className={`text-xl font-black mt-2 ${card.color} truncate`}>{card.value}</div>
+              <div className="w-full h-1 bg-slate-100 rounded-full mt-2.5 overflow-hidden">
+                <div className={`h-full w-3/5 rounded-full ${card.bar}`} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+
+      {/* Row 1 Charts: Tren Insiden Tahunan & Tren Total Cost */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-400 uppercase tracking-wider">
-              Total Insiden
-            </span>
-            <ShieldAlert size={16} className="text-slate-400" />
+          <div className="flex items-center gap-2 mb-3">
+            <AlertTriangle size={15} className="text-amber-500" />
+            <h2 className="text-xs font-extrabold text-slate-800">
+              Tren Insiden &bull; Grafik Tren Total Insiden Tahunan
+            </h2>
           </div>
-          <div className="text-2xl font-black text-slate-900 mt-1">{stats.total}</div>
-          <p className="text-[11px] text-slate-500 mt-0.5">Tercatat pada site terpilih</p>
+          <div className="h-60">
+            {yearlyTrend.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-slate-400">
+                Belum ada data insiden untuk ditampilkan.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <BarChart data={yearlyTrend} margin={{ top: 20, right: 16, left: 0, bottom: 5 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="year" tick={{ fontSize: 11 }} />
+                  <YAxis allowDecimals={false} tick={{ fontSize: 11 }} />
+                  <Tooltip />
+                  <Bar dataKey="count" name="Jumlah Insiden" fill="#2563eb" radius={[6, 6, 0, 0]} maxBarSize={56}>
+                    <LabelList dataKey="count" position="top" style={{ fontSize: 11, fontWeight: 700 }} />
+                  </Bar>
+                </BarChart>
+              </ResponsiveContainer>
+            )}
+          </div>
         </div>
 
-        <div className="bg-white rounded-2xl border border-rose-200/80 p-4 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-rose-500 uppercase tracking-wider">
-              Open / Investigasi
-            </span>
-            <Clock3 size={16} className="text-rose-500" />
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs">
+          <div className="flex items-center gap-2 mb-3">
+            <Coins size={15} className="text-blue-500" />
+            <h2 className="text-xs font-extrabold text-slate-800">
+              Total Cost &bull; Grafik Tren Total Biaya (Cost) Insiden Tahunan
+            </h2>
           </div>
-          <div className="text-2xl font-black text-rose-600 mt-1">
-            {stats.openCount + stats.investigasiCount}
+          <div className="h-60">
+            {yearlyTrend.length === 0 ? (
+              <div className="h-full flex items-center justify-center text-xs text-slate-400">
+                Belum ada data biaya insiden untuk ditampilkan.
+              </div>
+            ) : (
+              <ResponsiveContainer width="100%" height="100%">
+                <ComposedChart data={yearlyTrend} margin={{ top: 20, right: 16, left: 10, bottom: 5 }}>
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                  <XAxis dataKey="year" tick={{ fontSize: 11 }} />
+                  <YAxis
+                    yAxisId="left"
+                    tick={{ fontSize: 10 }}
+                    tickFormatter={(v) => formatShortCost(Number(v))}
+                  />
+                  <YAxis
+                    yAxisId="right"
+                    orientation="right"
+                    tick={{ fontSize: 10 }}
+                    tickFormatter={(v) => formatShortCost(Number(v))}
+                  />
+                  <Tooltip formatter={(v: any) => formatRupiah(Number(v))} />
+                  <Area
+                    yAxisId="left"
+                    type="monotone"
+                    dataKey="totalCost"
+                    name="Total Biaya (Rp)"
+                    fill="#93c5fd"
+                    stroke="#2563eb"
+                    fillOpacity={0.55}
+                  />
+                  <Line
+                    yAxisId="right"
+                    type="monotone"
+                    dataKey="avgCost"
+                    name="Biaya Rata-rata Per Insiden (Rp)"
+                    stroke="#dc2626"
+                    strokeWidth={2}
+                    dot={{ r: 3 }}
+                  />
+                </ComposedChart>
+              </ResponsiveContainer>
+            )}
           </div>
-          <p className="text-[11px] text-slate-500 mt-0.5">
-            {stats.openCount} Open &bull; {stats.investigasiCount} Investigasi
-          </p>
+        </div>
+      </div>
+
+      {/* Row 2 Charts: Donut by Departemen & Donut by Tipe */}
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        {/* Donut Departemen */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs">
+          <div className="flex items-center gap-2 mb-3">
+            <AlertTriangle size={15} className="text-amber-500" />
+            <h2 className="text-xs font-extrabold text-slate-800">Tren Insiden by Departemen</h2>
+          </div>
+          {deptBreakdown.length === 0 ? (
+            <div className="h-52 flex items-center justify-center text-xs text-slate-400">
+              Belum ada data departemen.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+              <div className="relative h-52">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={deptBreakdown}
+                      dataKey="count"
+                      nameKey="name"
+                      innerRadius={50}
+                      outerRadius={78}
+                      paddingAngle={2}
+                    >
+                      {deptBreakdown.map((_, idx) => (
+                        <Cell key={idx} fill={CHART_COLORS[idx % CHART_COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      formatter={(val: any, name: any) => [`${val} cases`, String(name)]}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="text-[10px] font-bold text-slate-400">Total Cost</span>
+                  <span className="text-xs font-black text-slate-800">
+                    {formatShortCost(kpi.totalCost)}
+                  </span>
+                </div>
+              </div>
+              <div className="space-y-1.5 text-[11px]">
+                <div className="grid grid-cols-3 font-bold text-slate-400 pb-1 border-b border-slate-100">
+                  <span>Departemen</span>
+                  <span className="text-right">Kasus</span>
+                  <span className="text-right">Total Cost</span>
+                </div>
+                {deptBreakdown.slice(0, 6).map((d, idx) => (
+                  <div key={d.name} className="grid grid-cols-3 items-center">
+                    <span className="flex items-center gap-1.5 font-bold text-slate-700 truncate">
+                      <span
+                        className="w-2.5 h-2.5 rounded-xs shrink-0"
+                        style={{ backgroundColor: CHART_COLORS[idx % CHART_COLORS.length] }}
+                      />
+                      <span className="truncate">{d.name}</span>
+                    </span>
+                    <span className="text-right text-slate-600">{d.count} cases</span>
+                    <span className="text-right font-semibold text-slate-800">
+                      {formatShortCost(d.cost)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
 
-        <div className="bg-white rounded-2xl border border-emerald-200/80 p-4 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-emerald-600 uppercase tracking-wider">
-              Closed
-            </span>
-            <CheckCircle2 size={16} className="text-emerald-600" />
+        {/* Donut Tipe */}
+        <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs">
+          <div className="flex items-center gap-2 mb-3">
+            <FileText size={15} className="text-blue-500" />
+            <h2 className="text-xs font-extrabold text-slate-800">Trend Insiden by Tipe</h2>
           </div>
-          <div className="text-2xl font-black text-emerald-700 mt-1">{stats.closedCount}</div>
-          <p className="text-[11px] text-slate-500 mt-0.5">Tindakan perbaikan selesai</p>
-        </div>
-
-        <div className="bg-white rounded-2xl border border-amber-200/80 p-4 shadow-2xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-amber-600 uppercase tracking-wider">
-              LTI / Fatality / Damage
-            </span>
-            <AlertTriangle size={16} className="text-amber-500" />
-          </div>
-          <div className="text-2xl font-black text-amber-700 mt-1">{stats.seriousCount}</div>
-          <p className="text-[11px] text-slate-500 mt-0.5">Insiden berdampak serius</p>
+          {typeBreakdown.length === 0 ? (
+            <div className="h-52 flex items-center justify-center text-xs text-slate-400">
+              Belum ada data tipe insiden.
+            </div>
+          ) : (
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 items-center">
+              <div className="relative h-52">
+                <ResponsiveContainer width="100%" height="100%">
+                  <PieChart>
+                    <Pie
+                      data={typeBreakdown}
+                      dataKey="count"
+                      nameKey="name"
+                      innerRadius={50}
+                      outerRadius={78}
+                      paddingAngle={2}
+                    >
+                      {typeBreakdown.map((_, idx) => (
+                        <Cell key={idx} fill={CHART_COLORS[(idx + 2) % CHART_COLORS.length]} />
+                      ))}
+                    </Pie>
+                    <Tooltip
+                      formatter={(val: any, name: any) => [`${val} cases`, String(name)]}
+                    />
+                  </PieChart>
+                </ResponsiveContainer>
+                <div className="pointer-events-none absolute inset-0 flex flex-col items-center justify-center text-center">
+                  <span className="text-[10px] font-bold text-slate-400">Total Cost</span>
+                  <span className="text-xs font-black text-slate-800">
+                    {formatShortCost(kpi.totalCost)}
+                  </span>
+                </div>
+              </div>
+              <div className="space-y-1.5 text-[11px]">
+                <div className="grid grid-cols-3 font-bold text-slate-400 pb-1 border-b border-slate-100">
+                  <span>Tipe</span>
+                  <span className="text-right">Kasus</span>
+                  <span className="text-right">Total Cost</span>
+                </div>
+                {typeBreakdown.slice(0, 6).map((t, idx) => (
+                  <div key={t.name} className="grid grid-cols-3 items-center">
+                    <span className="flex items-center gap-1.5 font-bold text-slate-700 truncate">
+                      <span
+                        className="w-2.5 h-2.5 rounded-xs shrink-0"
+                        style={{ backgroundColor: CHART_COLORS[(idx + 2) % CHART_COLORS.length] }}
+                      />
+                      <span className="truncate">{t.name}</span>
+                    </span>
+                    <span className="text-right text-slate-600">{t.count} cases</span>
+                    <span className="text-right font-semibold text-slate-800">
+                      {formatShortCost(t.cost)}
+                    </span>
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 
       {/* Filter Bar + Table */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs space-y-3">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
-          {/* Search */}
           <div className="relative flex-1 min-w-[220px] max-w-md">
             <Search
               size={14}
@@ -538,7 +912,7 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
               type="text"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
-              placeholder="Cari no. insiden, judul, lokasi, pelapor, korban, unit..."
+              placeholder="Cari ID, lokasi, deskripsi, penyebab, korban..."
               className="w-full pl-8 pr-7 py-1.5 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
             />
             {searchQuery && (
@@ -552,7 +926,6 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
             )}
           </div>
 
-          {/* Filter Pills & Selects */}
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex items-center gap-1">
               <span className="text-[11px] font-bold text-slate-400 mr-1 flex items-center gap-1">
@@ -569,23 +942,10 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
                       : "bg-slate-100 text-slate-600 hover:bg-slate-200"
                   }`}
                 >
-                  {st === "ALL" ? "Semua" : st}
+                  {st === "ALL" ? "Semua" : statusLabel(st)}
                 </button>
               ))}
             </div>
-
-            <select
-              value={kategoriFilter}
-              onChange={(e) => setKategoriFilter(e.target.value)}
-              className="text-[11px] font-bold px-2.5 py-1 rounded-xl border border-slate-200 bg-white text-slate-700 focus:outline-hidden cursor-pointer"
-            >
-              <option value="ALL">Semua Kategori</option>
-              {INCIDENT_CATEGORIES.map((kat) => (
-                <option key={kat} value={kat}>
-                  {kat}
-                </option>
-              ))}
-            </select>
 
             <select
               value={deptFilter}
@@ -600,7 +960,19 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
               ))}
             </select>
 
-            {/* Date Range */}
+            <select
+              value={kategoriFilter}
+              onChange={(e) => setKategoriFilter(e.target.value)}
+              className="text-[11px] font-bold px-2.5 py-1 rounded-xl border border-slate-200 bg-white text-slate-700 focus:outline-hidden cursor-pointer"
+            >
+              <option value="ALL">Semua Tipe Insiden</option>
+              {INCIDENT_CATEGORIES.map((k) => (
+                <option key={k} value={k}>
+                  {k}
+                </option>
+              ))}
+            </select>
+
             <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-slate-200 bg-white text-[11px] font-bold text-slate-700">
               <Calendar size={12} className="text-slate-400 shrink-0" />
               <input
@@ -625,22 +997,12 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
                     setStartDateFilter("");
                     setEndDateFilter("");
                   }}
-                  title="Reset Filter Tanggal"
                   className="text-slate-400 hover:text-slate-600 cursor-pointer"
                 >
                   <X size={12} />
                 </button>
               )}
             </div>
-
-            <button
-              type="button"
-              onClick={loadIncidents}
-              className="p-1.5 rounded-xl border border-slate-200 text-slate-500 hover:text-slate-800 hover:bg-slate-100 transition-colors cursor-pointer"
-              title="Refresh Data"
-            >
-              <RefreshCw size={13} className={loading ? "animate-spin" : ""} />
-            </button>
           </div>
         </div>
 
@@ -648,10 +1010,10 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 text-[11px] text-slate-500 border-t border-slate-100 pt-2.5">
           <span>
             Menampilkan <strong className="text-slate-800">{paginatedItems.length}</strong> dari{" "}
-            <strong className="text-slate-800">{totalRecords}</strong> laporan insiden
+            <strong className="text-slate-800">{totalRecords}</strong> data insiden
           </span>
           <div className="flex items-center gap-1.5">
-            <span>Baris per halaman:</span>
+            <span>Baris:</span>
             <select
               value={pageSize}
               onChange={(e) => setPageSize(Number(e.target.value))}
@@ -666,141 +1028,114 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
           </div>
         </div>
 
-        {/* Table */}
+        {/* Table matching Page 3 Mockup */}
         <div className="overflow-x-auto rounded-xl border border-slate-200">
           <table className="w-full text-left border-collapse">
             <thead>
-              <tr className="bg-slate-50 border-b border-slate-200 text-[11px] font-bold text-slate-500 uppercase tracking-wider">
-                <th className="py-2.5 px-3">No. Insiden / Tanggal</th>
-                <th className="py-2.5 px-3">Kategori &amp; Keparahan</th>
-                <th className="py-2.5 px-3">Judul &amp; Lokasi Kejadian</th>
-                <th className="py-2.5 px-3">Pelapor / Unit / Korban</th>
-                <th className="py-2.5 px-3">Dept &amp; PIC</th>
-                <th className="py-2.5 px-3 text-center">Status</th>
-                <th className="py-2.5 px-3 text-center">Aksi</th>
+              <tr className="bg-sky-50/80 border-b border-slate-200 text-[11px] font-bold text-slate-700">
+                <th className="py-2.5 px-2.5 text-center">No</th>
+                <th className="py-2.5 px-2.5 whitespace-nowrap">ID</th>
+                <th className="py-2.5 px-2.5 whitespace-nowrap">Tanggal</th>
+                <th className="py-2.5 px-2.5">Lokasi</th>
+                <th className="py-2.5 px-2.5">Departemen</th>
+                <th className="py-2.5 px-2.5">Tipe Insiden</th>
+                <th className="py-2.5 px-2.5 min-w-[180px]">Deskripsi Insiden</th>
+                <th className="py-2.5 px-2.5 min-w-[140px]">Penyebab</th>
+                <th className="py-2.5 px-2.5">Korban (Victim)</th>
+                <th className="py-2.5 px-2.5 min-w-[140px]">Penyebab Langsung</th>
+                <th className="py-2.5 px-2.5 min-w-[140px]">Penyebab Tidak Langsung</th>
+                <th className="py-2.5 px-2.5 whitespace-nowrap text-right">Total Cost (RP)</th>
+                <th className="py-2.5 px-2.5 text-center">Status</th>
+                <th className="py-2.5 px-2.5 text-center">Aksi</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-100 text-xs">
+            <tbody className="divide-y divide-slate-100 text-[11px]">
               {loading ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-slate-400">
+                  <td colSpan={14} className="py-10 text-center text-slate-400">
                     <Loader2 size={20} className="animate-spin mx-auto mb-1.5 text-[#e95623]" />
-                    Memuat data Incident Report...
+                    Memuat data Insiden Report...
                   </td>
                 </tr>
               ) : paginatedItems.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-slate-400">
-                    Belum ada data Incident Report yang sesuai dengan filter.
+                  <td colSpan={14} className="py-10 text-center text-slate-400">
+                    Belum ada data insiden. Klik <strong>+ Tambah Insiden</strong> untuk mencatat laporan baru.
                   </td>
                 </tr>
               ) : (
-                paginatedItems.map((item) => (
+                paginatedItems.map((item, idx) => (
                   <tr key={item.id} className="hover:bg-slate-50/80 transition-colors">
-                    <td className="py-2.5 px-3 align-top whitespace-nowrap">
-                      <div className="font-extrabold text-slate-900">{item.incidentNumber}</div>
-                      <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                        <Calendar size={11} />
-                        {item.tanggalKejadian}
-                        {item.waktuKejadian ? ` • ${item.waktuKejadian}` : ""}
-                      </div>
-                      <div className="text-[10px] font-semibold text-slate-400 mt-0.5">
-                        {item.jobSite === "Senyiur" ? "Senyiur" : "Muara Pahu"}
-                        {item.shift ? ` • ${item.shift}` : ""}
-                      </div>
+                    <td className="py-2 px-2.5 text-center font-semibold text-slate-500">
+                      {(safePage - 1) * pageSize + idx + 1}
                     </td>
-
-                    <td className="py-2.5 px-3 align-top">
-                      <div className="font-bold text-slate-800">{item.kategoriInsiden}</div>
-                      <span
-                        className={`inline-block mt-1 px-2 py-0.5 rounded-full text-[10px] font-bold ${severityBadgeClass(
-                          item.tingkatKeparahan
-                        )}`}
-                      >
-                        {item.tingkatKeparahan}
+                    <td className="py-2 px-2.5 font-extrabold text-slate-900 whitespace-nowrap">
+                      {item.incidentNumber}
+                    </td>
+                    <td className="py-2 px-2.5 whitespace-nowrap text-slate-700">
+                      {formatDateID(item.tanggalKejadian)}
+                    </td>
+                    <td className="py-2 px-2.5 text-slate-700">{item.lokasiKejadian}</td>
+                    <td className="py-2 px-2.5 font-bold text-slate-700">
+                      {item.departemenTerkait || "-"}
+                    </td>
+                    <td className="py-2 px-2.5 font-semibold text-slate-800">
+                      {item.kategoriInsiden}
+                    </td>
+                    <td className="py-2 px-2.5 text-slate-700 max-w-xs">
+                      <span className="line-clamp-2">
+                        {item.kronologiKejadian || item.judulInsiden}
                       </span>
                     </td>
-
-                    <td className="py-2.5 px-3 align-top max-w-xs">
-                      <div className="font-bold text-slate-900 line-clamp-2">
-                        {item.judulInsiden}
-                      </div>
-                      <div className="text-[11px] text-slate-500 flex items-center gap-1 mt-0.5">
-                        <MapPin size={11} className="shrink-0 text-slate-400" />
-                        <span className="truncate">
-                          {item.lokasiKejadian}
-                          {item.detailLokasi ? ` (${item.detailLokasi})` : ""}
-                        </span>
-                      </div>
+                    <td className="py-2 px-2.5 text-slate-600">
+                      <span className="line-clamp-2">{item.akarMasalah || "-"}</span>
                     </td>
-
-                    <td className="py-2.5 px-3 align-top">
-                      <div className="font-semibold text-slate-800 flex items-center gap-1">
-                        <User size={11} className="text-slate-400" />
-                        {item.namaPelapor}
-                      </div>
-                      {item.unitTerlibat && (
-                        <div className="text-[11px] text-slate-600 flex items-center gap-1 mt-0.5">
-                          <Truck size={11} className="text-slate-400" />
-                          Unit: {item.unitTerlibat}
-                        </div>
-                      )}
-                      {item.korbanTerlibat && (
-                        <div className="text-[11px] text-rose-600 mt-0.5">
-                          Korban: {item.korbanTerlibat}
-                        </div>
-                      )}
+                    <td className="py-2 px-2.5 text-slate-700">
+                      {item.korbanTerlibat || "Nihil"}
                     </td>
-
-                    <td className="py-2.5 px-3 align-top">
-                      <div className="font-bold text-slate-700">
-                        {item.departemenTerkait || "-"}
-                      </div>
-                      <div className="text-[11px] text-slate-500 mt-0.5">
-                        PIC: {item.picPerbaikan || "-"}
-                      </div>
-                      {item.targetSelesai && (
-                        <div className="text-[10px] text-slate-400 mt-0.5">
-                          Target: {item.targetSelesai}
-                        </div>
-                      )}
+                    <td className="py-2 px-2.5 text-slate-600">
+                      <span className="line-clamp-2">{item.penyebabLangsung || "-"}</span>
                     </td>
-
-                    <td className="py-2.5 px-3 align-top text-center">
+                    <td className="py-2 px-2.5 text-slate-600">
+                      <span className="line-clamp-2">{item.penyebabTidakLangsung || "-"}</span>
+                    </td>
+                    <td className="py-2 px-2.5 text-right font-bold text-slate-800 whitespace-nowrap">
+                      {formatRupiah(Number(item.totalCost) || 0)}
+                    </td>
+                    <td className="py-2 px-2.5 text-center">
                       <span
-                        className={`inline-block px-2.5 py-0.5 rounded-full text-[10px] font-extrabold border ${statusBadgeClass(
+                        className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-bold border ${statusBadgeClass(
                           item.status
                         )}`}
                       >
-                        {item.status}
+                        {statusLabel(item.status)}
                       </span>
                     </td>
-
-                    <td className="py-2.5 px-3 align-top text-center">
-                      <div className="inline-flex items-center gap-1">
+                    <td className="py-2 px-2.5 text-center whitespace-nowrap">
+                      <div className="inline-flex items-center gap-0.5">
                         <button
                           type="button"
                           onClick={() => setDetailItem(item)}
-                          title="Lihat Detail"
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 transition-colors cursor-pointer"
+                          title="Detail"
+                          className="p-1 rounded-lg text-slate-500 hover:text-blue-600 hover:bg-blue-50 cursor-pointer"
                         >
-                          <Eye size={14} />
+                          <Eye size={13} />
                         </button>
                         <button
                           type="button"
                           onClick={() => openEditModal(item)}
-                          title="Edit / Investigasi"
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 transition-colors cursor-pointer"
+                          title="Edit"
+                          className="p-1 rounded-lg text-slate-500 hover:text-amber-600 hover:bg-amber-50 cursor-pointer"
                         >
-                          <Pencil size={14} />
+                          <Pencil size={13} />
                         </button>
                         <button
                           type="button"
                           onClick={() => handleDelete(item)}
                           title="Hapus"
-                          className="p-1.5 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 transition-colors cursor-pointer"
+                          className="p-1 rounded-lg text-slate-500 hover:text-rose-600 hover:bg-rose-50 cursor-pointer"
                         >
-                          <Trash2 size={14} />
+                          <Trash2 size={13} />
                         </button>
                       </div>
                     </td>
@@ -811,13 +1146,33 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
           </table>
         </div>
 
-        {/* Pagination */}
-        {totalPages > 1 && (
-          <div className="flex items-center justify-between pt-1">
-            <span className="text-[11px] text-slate-500">
-              Halaman <strong>{safePage}</strong> dari <strong>{totalPages}</strong>
+        {/* Formula Footer & Pagination */}
+        <div className="flex flex-col lg:flex-row lg:items-center justify-between gap-3 pt-2 border-t border-slate-100">
+          <div className="flex flex-wrap items-center gap-4 text-[11px] text-slate-600">
+            <span>
+              <strong>LTIFR</strong> = (Jumlah Kasus LTI / Total Jam Kerja) &times; 1.000.000
             </span>
-            <div className="flex items-center gap-1">
+            <span>
+              <strong>LTISR</strong> = (Total Hari Kerja Hilang / Total Jam Kerja) &times; 1.000.000
+            </span>
+            <label className="inline-flex items-center gap-1.5 text-slate-500">
+              <span>Total Jam Kerja:</span>
+              <input
+                type="number"
+                min={1}
+                step={10000}
+                value={totalJamKerja}
+                onChange={(e) => setTotalJamKerja(Math.max(1, Number(e.target.value) || 1_000_000))}
+                className="w-28 px-2 py-0.5 rounded-lg border border-slate-200 bg-slate-50 text-slate-800 font-bold focus:outline-hidden"
+              />
+            </label>
+          </div>
+
+          {totalPages > 1 && (
+            <div className="flex items-center gap-1.5">
+              <span className="text-[11px] text-slate-500 mr-1">
+                Hal. <strong>{safePage}</strong> / <strong>{totalPages}</strong>
+              </span>
               <button
                 type="button"
                 disabled={safePage <= 1}
@@ -835,22 +1190,30 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
                 Next <ChevronRight size={13} />
               </button>
             </div>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
-      {/* Create / Edit Modal */}
+      {/* Modal Input / Edit (Page 4 Mockup) */}
       {isFormOpen && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-3xl max-h-[92vh] flex flex-col overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl max-h-[92vh] flex flex-col overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-              <div className="flex items-center gap-2">
-                <AlertTriangle size={18} className="text-[#e95623]" />
-                <h2 className="text-sm font-extrabold text-slate-900">
-                  {editingItem
-                    ? `Edit Incident Report • ${editingItem.incidentNumber}`
-                    : "Tambah Incident Report Baru"}
-                </h2>
+              <div className="flex items-center gap-2.5">
+                <div className="w-8 h-8 rounded-xl bg-teal-50 border border-teal-200 flex items-center justify-center text-teal-600">
+                  <AlertTriangle size={16} />
+                </div>
+                <div>
+                  <h2 className="text-sm font-extrabold text-slate-900">
+                    {editingItem
+                      ? `Edit Insiden • ${editingItem.incidentNumber}`
+                      : "Input Laporan & Investigasi Insiden"}
+                  </h2>
+                  <p className="text-[11px] text-slate-500">
+                    Site: {form.jobSite === "Senyiur" ? "Senyiur" : "Muara Pahu"} &bull; Pencatatan
+                    &amp; Investigasi Kejadian Keselamatan
+                  </p>
+                </div>
               </div>
               <button
                 type="button"
@@ -861,10 +1224,11 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
               </button>
             </div>
 
-            <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-4 text-xs">
-              <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
+            <form onSubmit={handleSubmit} className="p-5 overflow-y-auto space-y-3.5 text-xs">
+              {/* Site + Tanggal + Lokasi */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Job Site *</label>
+                  <label className="block font-bold text-slate-700 mb-1">Site</label>
                   <select
                     value={form.jobSite}
                     onChange={(e) =>
@@ -880,7 +1244,7 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
                   </select>
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Tanggal Kejadian *</label>
+                  <label className="block font-bold text-slate-700 mb-1">Tanggal *</label>
                   <input
                     type="date"
                     required
@@ -890,370 +1254,267 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
                   />
                 </div>
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Waktu</label>
-                  <input
-                    type="time"
-                    value={form.waktuKejadian}
-                    onChange={(e) => setForm((p) => ({ ...p, waktuKejadian: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Shift</label>
-                  <select
-                    value={form.shift}
-                    onChange={(e) => setForm((p) => ({ ...p, shift: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
-                  >
-                    <option value="Shift 1">Shift 1 (Siang)</option>
-                    <option value="Shift 2">Shift 2 (Malam)</option>
-                  </select>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Kategori Insiden *</label>
-                  <select
-                    value={form.kategoriInsiden}
-                    onChange={(e) => setForm((p) => ({ ...p, kategoriInsiden: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
-                  >
-                    {INCIDENT_CATEGORIES.map((k) => (
-                      <option key={k} value={k}>
-                        {k}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Tingkat Keparahan</label>
-                  <select
-                    value={form.tingkatKeparahan}
-                    onChange={(e) => setForm((p) => ({ ...p, tingkatKeparahan: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
-                  >
-                    {INCIDENT_SEVERITIES.map((s) => (
-                      <option key={s} value={s}>
-                        {s}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Status</label>
-                  <select
-                    value={form.status}
-                    onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
-                  >
-                    {INCIDENT_STATUSES.map((st) => (
-                      <option key={st} value={st}>
-                        {st}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Judul Insiden *</label>
-                <input
-                  type="text"
-                  required
-                  value={form.judulInsiden}
-                  onChange={(e) => setForm((p) => ({ ...p, judulInsiden: e.target.value }))}
-                  placeholder="Contoh: Unit DT tergelincir di KM 14 saat hujan"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Lokasi Kejadian *</label>
+                  <label className="block font-bold text-slate-700 mb-1">Lokasi *</label>
                   <input
                     type="text"
                     required
                     value={form.lokasiKejadian}
                     onChange={(e) => setForm((p) => ({ ...p, lokasiKejadian: e.target.value }))}
-                    placeholder="Contoh: Hauling Road KM 14 / Workshop"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Detail Lokasi</label>
-                  <input
-                    type="text"
-                    value={form.detailLokasi}
-                    onChange={(e) => setForm((p) => ({ ...p, detailLokasi: e.target.value }))}
-                    placeholder="Contoh: Tikungan tanjakan dekat pos 2"
+                    placeholder="e.g. Workshop Area B / Jalur Hauling KM 12"
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
                   />
                 </div>
               </div>
 
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+              {/* Departemen quick pills + select */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1.5">Departemen</label>
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {QUICK_DEPTS.map((d) => (
+                    <button
+                      key={d}
+                      type="button"
+                      onClick={() => setForm((p) => ({ ...p, departemenTerkait: d }))}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                        form.departemenTerkait === d
+                          ? "bg-slate-900 text-white border-slate-900"
+                          : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                      }`}
+                    >
+                      {d}
+                    </button>
+                  ))}
+                </div>
+                <select
+                  value={form.departemenTerkait}
+                  onChange={(e) => setForm((p) => ({ ...p, departemenTerkait: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
+                >
+                  {INCIDENT_DEPARTMENTS.map((d) => (
+                    <option key={d} value={d}>
+                      {d}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Tipe Insiden quick pills + select */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1.5">Tipe Insiden</label>
+                <div className="flex flex-wrap gap-1.5 mb-2">
+                  {QUICK_TYPES.map((t) => (
+                    <button
+                      key={t}
+                      type="button"
+                      onClick={() => setForm((p) => ({ ...p, kategoriInsiden: t }))}
+                      className={`px-2.5 py-1 rounded-lg text-[11px] font-bold border transition-all cursor-pointer ${
+                        form.kategoriInsiden === t
+                          ? "bg-slate-900 text-white border-slate-900"
+                          : "bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100"
+                      }`}
+                    >
+                      {t}
+                    </button>
+                  ))}
+                </div>
+                <select
+                  value={form.kategoriInsiden}
+                  onChange={(e) => setForm((p) => ({ ...p, kategoriInsiden: e.target.value }))}
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
+                >
+                  {INCIDENT_CATEGORIES.map((k) => (
+                    <option key={k} value={k}>
+                      {k}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              {/* Deskripsi Insiden */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Deskripsi Insiden *</label>
+                <textarea
+                  rows={2}
+                  required
+                  value={form.kronologiKejadian}
+                  onChange={(e) =>
+                    setForm((p) => ({
+                      ...p,
+                      kronologiKejadian: e.target.value,
+                      judulInsiden: e.target.value.slice(0, 80),
+                    }))
+                  }
+                  placeholder="e.g. Jelaskan kronologi singkat kejadian insiden..."
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
+                />
+              </div>
+
+              {/* Penyebab */}
+              <div>
+                <label className="block font-bold text-slate-700 mb-1">Penyebab</label>
+                <input
+                  type="text"
+                  value={form.akarMasalah}
+                  onChange={(e) => setForm((p) => ({ ...p, akarMasalah: e.target.value }))}
+                  placeholder="e.g. Kerusakan instalasi / Kelalaian penempatan alat"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
+                />
+              </div>
+
+              {/* Penyebab Langsung & Tidak Langsung */}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                 <div>
-                  <label className="block font-bold text-slate-700 mb-1">Departemen Terkait</label>
-                  <select
-                    value={form.departemenTerkait}
-                    onChange={(e) => setForm((p) => ({ ...p, departemenTerkait: e.target.value }))}
+                  <label className="block font-bold text-slate-700 mb-1">Penyebab Langsung</label>
+                  <input
+                    type="text"
+                    value={form.penyebabLangsung}
+                    onChange={(e) => setForm((p) => ({ ...p, penyebabLangsung: e.target.value }))}
+                    placeholder="e.g. Kontak langsung sisi tajam"
                     className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">
+                    Penyebab Tidak Langsung
+                  </label>
+                  <input
+                    type="text"
+                    value={form.penyebabTidakLangsung}
+                    onChange={(e) =>
+                      setForm((p) => ({ ...p, penyebabTidakLangsung: e.target.value }))
+                    }
+                    placeholder="e.g. Tidak memakai APD sarung tangan"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              {/* Korban (Data HR) */}
+              <div>
+                <div className="flex items-center justify-between mb-1">
+                  <label className="font-bold text-slate-700">Korban (Victim)</label>
+                  <span className="text-[10px] font-bold text-emerald-600">Data HR</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-2">
+                  {form.korbanTerlibat && (
+                    <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-700 text-white text-[11px] font-bold">
+                      {form.korbanTerlibat}
+                      <button
+                        type="button"
+                        onClick={() => setForm((p) => ({ ...p, korbanTerlibat: "" }))}
+                        className="hover:text-emerald-200 cursor-pointer"
+                      >
+                        <X size={11} />
+                      </button>
+                    </span>
+                  )}
+                  <select
+                    value=""
+                    onChange={(e) => {
+                      const val = e.target.value;
+                      if (val) setForm((p) => ({ ...p, korbanTerlibat: val }));
+                    }}
+                    className="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
                   >
-                    {INCIDENT_DEPARTMENTS.map((d) => (
-                      <option key={d} value={d}>
-                        {d}
+                    <option value="">-- Pilih Nama Korban dari HR (atau Nihil) --</option>
+                    <option value="Nihil">Nihil</option>
+                    {manpowerList.map((m) => (
+                      <option key={m.employeeId || m.id} value={m.fullName}>
+                        {m.fullName} ({m.employeeId || m.nik})
                       </option>
                     ))}
                   </select>
                 </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Unit Terlibat</label>
-                  <input
-                    type="text"
-                    value={form.unitTerlibat}
-                    onChange={(e) => setForm((p) => ({ ...p, unitTerlibat: e.target.value }))}
-                    placeholder="Contoh: DT-045 / EX-012"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
-                  />
+              </div>
+
+              {/* Status & Estimasi Biaya Insiden Grey Box */}
+              <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-200 space-y-2.5">
+                <div className="text-[11px] font-extrabold text-slate-700">
+                  Status &amp; Estimasi Biaya Insiden
                 </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Korban / Pihak Terlibat</label>
-                  <input
-                    type="text"
-                    value={form.korbanTerlibat}
-                    onChange={(e) => setForm((p) => ({ ...p, korbanTerlibat: e.target.value }))}
-                    placeholder="Nama / NRP (jika ada)"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
-                  />
+                <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                      TOTAL COST (RP)
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={form.totalCost}
+                      onChange={(e) => setForm((p) => ({ ...p, totalCost: e.target.value }))}
+                      placeholder="e.g. 8500000"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:border-[#e95623] focus:outline-hidden"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                      HARI KERJA HILANG
+                    </label>
+                    <input
+                      type="number"
+                      min={0}
+                      value={form.hariKerjaHilang}
+                      onChange={(e) => setForm((p) => ({ ...p, hariKerjaHilang: e.target.value }))}
+                      placeholder="0"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:border-[#e95623] focus:outline-hidden"
+                    />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] font-bold text-slate-500 uppercase mb-1">
+                      STATUS
+                    </label>
+                    <select
+                      value={form.status}
+                      onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))}
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:border-[#e95623] focus:outline-hidden"
+                    >
+                      <option value="OPEN">Open</option>
+                      <option value="INVESTIGASI">Investigasi</option>
+                      <option value="CLOSE">Close</option>
+                    </select>
+                  </div>
                 </div>
               </div>
 
-              {/* Pelapor Autocomplete */}
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div className="relative sm:col-span-2">
-                  <label className="block font-bold text-slate-700 mb-1">Nama Pelapor *</label>
-                  <input
-                    type="text"
-                    required
-                    value={form.namaPelapor}
-                    onFocus={() => setShowPelaporDropdown(true)}
-                    onBlur={() => setTimeout(() => setShowPelaporDropdown(false), 180)}
-                    onChange={(e) => {
-                      setForm((p) => ({ ...p, namaPelapor: e.target.value }));
-                      setShowPelaporDropdown(true);
-                    }}
-                    placeholder="Ketik nama atau NRP karyawan..."
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
-                  />
-                  {showPelaporDropdown && filteredPelapor.length > 0 && (
-                    <div className="absolute z-20 left-0 right-0 mt-1 bg-white border border-slate-200 rounded-xl shadow-lg max-h-44 overflow-y-auto">
-                      {filteredPelapor.map((m) => (
-                        <button
-                          key={m.employeeId || m.id}
-                          type="button"
-                          onMouseDown={() => {
-                            setForm((p) => ({
-                              ...p,
-                              namaPelapor: m.fullName,
-                              nrpPelapor: m.employeeId || m.nik || "",
-                            }));
-                            setShowPelaporDropdown(false);
-                          }}
-                          className="w-full text-left px-3 py-2 hover:bg-slate-50 flex items-center justify-between border-b border-slate-100 last:border-b-0 cursor-pointer"
-                        >
-                          <span className="font-bold text-slate-800">{m.fullName}</span>
-                          <span className="text-[11px] text-slate-400">
-                            {m.employeeId || m.nik}
-                          </span>
-                        </button>
-                      ))}
-                    </div>
-                  )}
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">NRP Pelapor</label>
-                  <input
-                    type="text"
-                    value={form.nrpPelapor}
-                    onChange={(e) => setForm((p) => ({ ...p, nrpPelapor: e.target.value }))}
-                    placeholder="NRP"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block font-bold text-slate-700 mb-1">Kronologi Kejadian *</label>
-                <textarea
-                  rows={3}
-                  required
-                  value={form.kronologiKejadian}
-                  onChange={(e) => setForm((p) => ({ ...p, kronologiKejadian: e.target.value }))}
-                  placeholder="Jelaskan urutan kejadian secara detail..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">
-                    Akar Masalah (Root Cause Analysis)
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={form.akarMasalah}
-                    onChange={(e) => setForm((p) => ({ ...p, akarMasalah: e.target.value }))}
-                    placeholder="Hasil analisa penyebab langsung & dasar..."
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">
-                    Tindakan Segera (Immediate Action)
-                  </label>
-                  <textarea
-                    rows={2}
-                    value={form.tindakanSegera}
-                    onChange={(e) => setForm((p) => ({ ...p, tindakanSegera: e.target.value }))}
-                    placeholder="Penanganan awal di lokasi kejadian..."
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
-                  />
-                </div>
-              </div>
-
+              {/* Optional Foto Dokumentasi */}
               <div>
                 <label className="block font-bold text-slate-700 mb-1">
-                  Tindakan Perbaikan &amp; Pencegahan (CAPA)
+                  Foto Dokumentasi (Opsional)
                 </label>
-                <textarea
-                  rows={2}
-                  value={form.tindakanPerbaikan}
-                  onChange={(e) => setForm((p) => ({ ...p, tindakanPerbaikan: e.target.value }))}
-                  placeholder="Rencana perbaikan agar kejadian tidak terulang..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
-                />
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">PIC Perbaikan</label>
-                  <input
-                    type="text"
-                    value={form.picPerbaikan}
-                    onChange={(e) => setForm((p) => ({ ...p, picPerbaikan: e.target.value }))}
-                    placeholder="Nama PIC"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Target Selesai</label>
-                  <input
-                    type="date"
-                    value={form.targetSelesai}
-                    onChange={(e) => setForm((p) => ({ ...p, targetSelesai: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
-                  />
-                </div>
-                <div>
-                  <label className="block font-bold text-slate-700 mb-1">Estimasi Kerugian</label>
-                  <input
-                    type="text"
-                    value={form.kerugianEstimasi}
-                    onChange={(e) => setForm((p) => ({ ...p, kerugianEstimasi: e.target.value }))}
-                    placeholder="Opsional (mis. Rp 5.000.000)"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
-                  />
-                </div>
-              </div>
-
-              {/* Photo Uploads */}
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
-                  <div className="font-bold text-slate-700 mb-2">Dokumentasi Kejadian</div>
-                  {form.dokumentasi ? (
-                    <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-white">
-                      <img
-                        src={form.dokumentasi}
-                        alt="Dokumentasi Kejadian"
-                        className="w-full h-36 object-cover"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setForm((p) => ({ ...p, dokumentasi: "" }))}
-                        className="absolute top-2 right-2 p-1 rounded-full bg-slate-900/70 text-white hover:bg-slate-900 cursor-pointer"
-                      >
-                        <X size={12} />
-                      </button>
-                    </div>
-                  ) : (
-                    <label className="flex flex-col items-center justify-center h-28 rounded-xl border-2 border-dashed border-slate-300 bg-white hover:border-[#e95623] cursor-pointer transition-colors">
-                      {uploadingBefore ? (
-                        <Loader2 size={20} className="animate-spin text-[#e95623]" />
-                      ) : (
-                        <>
-                          <UploadCloud size={20} className="text-slate-400 mb-1" />
-                          <span className="text-[11px] font-semibold text-slate-600">
-                            Unggah Foto Kejadian
-                          </span>
-                          <span className="text-[10px] text-slate-400">
-                            Auto-compress jika &gt; 1.5 MB
-                          </span>
-                        </>
-                      )}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        disabled={uploadingBefore}
-                        onChange={(e) => handlePhotoUpload(e, "dokumentasi")}
-                      />
-                    </label>
-                  )}
-                </div>
-
-                <div className="p-3 rounded-xl border border-slate-200 bg-slate-50/70">
-                  <div className="font-bold text-slate-700 mb-2">Dokumentasi Perbaikan</div>
-                  {form.dokumentasiPerbaikan ? (
-                    <div className="relative rounded-xl overflow-hidden border border-slate-200 bg-white">
-                      <img
-                        src={form.dokumentasiPerbaikan}
-                        alt="Dokumentasi Perbaikan"
-                        className="w-full h-36 object-cover"
-                      />
-                      <button
-                        type="button"
-                        onClick={() => setForm((p) => ({ ...p, dokumentasiPerbaikan: "" }))}
-                        className="absolute top-2 right-2 p-1 rounded-full bg-slate-900/70 text-white hover:bg-slate-900 cursor-pointer"
-                      >
-                        <X size={12} />
-                      </button>
-                    </div>
-                  ) : (
-                    <label className="flex flex-col items-center justify-center h-28 rounded-xl border-2 border-dashed border-slate-300 bg-white hover:border-[#e95623] cursor-pointer transition-colors">
-                      {uploadingAfter ? (
-                        <Loader2 size={20} className="animate-spin text-[#e95623]" />
-                      ) : (
-                        <>
-                          <UploadCloud size={20} className="text-slate-400 mb-1" />
-                          <span className="text-[11px] font-semibold text-slate-600">
-                            Unggah Foto Perbaikan
-                          </span>
-                          <span className="text-[10px] text-slate-400">
-                            Auto-compress jika &gt; 1.5 MB
-                          </span>
-                        </>
-                      )}
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        disabled={uploadingAfter}
-                        onChange={(e) => handlePhotoUpload(e, "dokumentasiPerbaikan")}
-                      />
-                    </label>
-                  )}
-                </div>
+                {form.dokumentasi ? (
+                  <div className="relative rounded-xl overflow-hidden border border-slate-200">
+                    <img
+                      src={form.dokumentasi}
+                      alt="Dokumentasi"
+                      className="w-full h-36 object-cover"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => setForm((p) => ({ ...p, dokumentasi: "" }))}
+                      className="absolute top-2 right-2 p-1 rounded-full bg-slate-900/70 text-white cursor-pointer"
+                    >
+                      <X size={12} />
+                    </button>
+                  </div>
+                ) : (
+                  <label className="flex items-center justify-center gap-2 py-3 px-4 rounded-xl border border-dashed border-slate-300 bg-slate-50 hover:border-[#e95623] cursor-pointer text-slate-600">
+                    {uploadingPhoto ? (
+                      <Loader2 size={16} className="animate-spin text-[#e95623]" />
+                    ) : (
+                      <UploadCloud size={16} className="text-slate-400" />
+                    )}
+                    <span className="font-semibold">
+                      {uploadingPhoto ? "Mengunggah..." : "Unggah Foto Kejadian (Auto-compress > 1.5 MB)"}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      disabled={uploadingPhoto}
+                      onChange={handlePhotoUpload}
+                    />
+                  </label>
+                )}
               </div>
 
               <div className="flex items-center justify-end gap-2 pt-3 border-t border-slate-100">
@@ -1266,11 +1527,11 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
                 </button>
                 <button
                   type="submit"
-                  disabled={isSubmitting || uploadingBefore || uploadingAfter}
-                  className="px-5 py-2 rounded-xl bg-[#e95623] hover:bg-[#d14a1b] text-white font-bold shadow-xs disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
+                  disabled={isSubmitting || uploadingPhoto}
+                  className="px-5 py-2 rounded-xl bg-teal-700 hover:bg-teal-800 text-white font-bold shadow-xs disabled:opacity-50 cursor-pointer flex items-center gap-1.5"
                 >
                   {isSubmitting && <Loader2 size={14} className="animate-spin" />}
-                  {editingItem ? "Simpan Perubahan" : "Simpan Incident Report"}
+                  {editingItem ? "Simpan Perubahan" : "+ Simpan Insiden"}
                 </button>
               </div>
             </form>
@@ -1281,162 +1542,91 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
       {/* Detail Modal */}
       {detailItem && (
         <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
-          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-2xl max-h-[90vh] flex flex-col overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-xl border border-slate-200 w-full max-w-xl max-h-[90vh] flex flex-col overflow-hidden">
             <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50/70">
-              <div className="flex items-center gap-2">
-                <FileText size={18} className="text-[#e95623]" />
-                <div>
-                  <h2 className="text-sm font-extrabold text-slate-900">
-                    {detailItem.incidentNumber} &bull; {detailItem.kategoriInsiden}
-                  </h2>
-                  <p className="text-[11px] text-slate-500">
-                    {detailItem.jobSite === "Senyiur" ? "Senyiur" : "Muara Pahu"} &bull;{" "}
-                    {detailItem.tanggalKejadian}{" "}
-                    {detailItem.waktuKejadian ? `(${detailItem.waktuKejadian})` : ""}
-                  </p>
-                </div>
+              <div>
+                <h2 className="text-sm font-extrabold text-slate-900">
+                  {detailItem.incidentNumber} &bull; {detailItem.kategoriInsiden}
+                </h2>
+                <p className="text-[11px] text-slate-500">
+                  {formatDateID(detailItem.tanggalKejadian)} &bull; {detailItem.lokasiKejadian} &bull;{" "}
+                  {detailItem.departemenTerkait || "-"}
+                </p>
               </div>
               <button
                 type="button"
                 onClick={() => setDetailItem(null)}
-                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-200/60 cursor-pointer"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
               >
                 <X size={16} />
               </button>
             </div>
 
-            <div className="p-5 overflow-y-auto space-y-4 text-xs">
-              <div className="flex flex-wrap items-center gap-2">
+            <div className="p-5 overflow-y-auto space-y-3 text-xs">
+              <div className="flex items-center justify-between">
                 <span
-                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-extrabold border ${statusBadgeClass(
+                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold border ${statusBadgeClass(
                     detailItem.status
                   )}`}
                 >
-                  {detailItem.status}
+                  {statusLabel(detailItem.status)}
                 </span>
-                <span
-                  className={`px-2.5 py-0.5 rounded-full text-[11px] font-bold ${severityBadgeClass(
-                    detailItem.tingkatKeparahan
-                  )}`}
-                >
-                  Keparahan: {detailItem.tingkatKeparahan}
+                <span className="font-extrabold text-slate-900">
+                  Total Cost: {formatRupiah(Number(detailItem.totalCost) || 0)}
                 </span>
-                {detailItem.departemenTerkait && (
-                  <span className="px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-700 font-bold text-[11px]">
-                    Dept: {detailItem.departemenTerkait}
-                  </span>
-                )}
               </div>
 
               <div>
-                <h3 className="font-extrabold text-slate-900 text-sm">{detailItem.judulInsiden}</h3>
-                <p className="text-slate-500 mt-0.5 flex items-center gap-1">
-                  <MapPin size={12} />
-                  {detailItem.lokasiKejadian}
-                  {detailItem.detailLokasi ? ` — ${detailItem.detailLokasi}` : ""}
-                </p>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-100">
-                <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase">Pelapor</span>
-                  <div className="font-bold text-slate-800">{detailItem.namaPelapor}</div>
-                  {detailItem.nrpPelapor && (
-                    <div className="text-[11px] text-slate-500">NRP: {detailItem.nrpPelapor}</div>
-                  )}
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase">
-                    Unit Terlibat
-                  </span>
-                  <div className="font-bold text-slate-800">{detailItem.unitTerlibat || "-"}</div>
-                </div>
-                <div>
-                  <span className="text-[10px] font-bold text-slate-400 uppercase">
-                    Korban / Pihak
-                  </span>
-                  <div className="font-bold text-slate-800">{detailItem.korbanTerlibat || "-"}</div>
-                </div>
-              </div>
-
-              <div>
-                <div className="font-bold text-slate-700 mb-1">Kronologi Kejadian</div>
+                <div className="font-bold text-slate-700 mb-1">Deskripsi Insiden</div>
                 <div className="p-3 rounded-xl bg-slate-50 border border-slate-100 text-slate-700 whitespace-pre-wrap">
-                  {detailItem.kronologiKejadian}
+                  {detailItem.kronologiKejadian || detailItem.judulInsiden}
                 </div>
               </div>
 
-              {(detailItem.akarMasalah || detailItem.tindakanSegera || detailItem.tindakanPerbaikan) && (
-                <div className="space-y-2.5">
-                  {detailItem.akarMasalah && (
-                    <div>
-                      <div className="font-bold text-slate-700 mb-1">Akar Masalah (RCA)</div>
-                      <div className="p-2.5 rounded-xl bg-amber-50/60 border border-amber-100 text-slate-700 whitespace-pre-wrap">
-                        {detailItem.akarMasalah}
-                      </div>
-                    </div>
-                  )}
-                  {detailItem.tindakanSegera && (
-                    <div>
-                      <div className="font-bold text-slate-700 mb-1">Tindakan Segera</div>
-                      <div className="p-2.5 rounded-xl bg-slate-50 border border-slate-100 text-slate-700 whitespace-pre-wrap">
-                        {detailItem.tindakanSegera}
-                      </div>
-                    </div>
-                  )}
-                  {detailItem.tindakanPerbaikan && (
-                    <div>
-                      <div className="font-bold text-slate-700 mb-1">
-                        Tindakan Perbaikan (CAPA)
-                      </div>
-                      <div className="p-2.5 rounded-xl bg-emerald-50/60 border border-emerald-100 text-slate-700 whitespace-pre-wrap">
-                        {detailItem.tindakanPerbaikan}
-                      </div>
-                    </div>
-                  )}
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                  <div className="text-[10px] font-bold text-slate-400 uppercase">Penyebab</div>
+                  <div className="text-slate-800 mt-0.5">{detailItem.akarMasalah || "-"}</div>
                 </div>
-              )}
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                  <div className="text-[10px] font-bold text-slate-400 uppercase">
+                    Korban (Victim)
+                  </div>
+                  <div className="text-slate-800 mt-0.5">{detailItem.korbanTerlibat || "Nihil"}</div>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                  <div className="text-[10px] font-bold text-slate-400 uppercase">
+                    Penyebab Langsung
+                  </div>
+                  <div className="text-slate-800 mt-0.5">{detailItem.penyebabLangsung || "-"}</div>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                  <div className="text-[10px] font-bold text-slate-400 uppercase">
+                    Penyebab Tidak Langsung
+                  </div>
+                  <div className="text-slate-800 mt-0.5">
+                    {detailItem.penyebabTidakLangsung || "-"}
+                  </div>
+                </div>
+              </div>
 
-              {(detailItem.dokumentasi || detailItem.dokumentasiPerbaikan) && (
-                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  {detailItem.dokumentasi && (
-                    <div>
-                      <div className="font-bold text-slate-700 mb-1">Dokumentasi Kejadian</div>
-                      <button
-                        type="button"
-                        onClick={() => setLightboxUrl(detailItem.dokumentasi!)}
-                        className="relative group w-full rounded-xl overflow-hidden border border-slate-200 cursor-pointer"
-                      >
-                        <img
-                          src={detailItem.dokumentasi}
-                          alt="Foto Kejadian"
-                          className="w-full h-40 object-cover"
-                        />
-                        <div className="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/30 flex items-center justify-center transition-colors">
-                          <ZoomIn className="text-white opacity-0 group-hover:opacity-100" size={20} />
-                        </div>
-                      </button>
+              {detailItem.dokumentasi && (
+                <div>
+                  <div className="font-bold text-slate-700 mb-1">Dokumentasi</div>
+                  <button
+                    type="button"
+                    onClick={() => setLightboxUrl(detailItem.dokumentasi!)}
+                    className="relative group w-full rounded-xl overflow-hidden border border-slate-200 cursor-pointer"
+                  >
+                    <img
+                      src={detailItem.dokumentasi}
+                      alt="Dokumentasi"
+                      className="w-full h-44 object-cover"
+                    />
+                    <div className="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/30 flex items-center justify-center transition-colors">
+                      <ZoomIn className="text-white opacity-0 group-hover:opacity-100" size={20} />
                     </div>
-                  )}
-                  {detailItem.dokumentasiPerbaikan && (
-                    <div>
-                      <div className="font-bold text-slate-700 mb-1">Dokumentasi Perbaikan</div>
-                      <button
-                        type="button"
-                        onClick={() => setLightboxUrl(detailItem.dokumentasiPerbaikan!)}
-                        className="relative group w-full rounded-xl overflow-hidden border border-slate-200 cursor-pointer"
-                      >
-                        <img
-                          src={detailItem.dokumentasiPerbaikan}
-                          alt="Foto Perbaikan"
-                          className="w-full h-40 object-cover"
-                        />
-                        <div className="absolute inset-0 bg-slate-900/0 group-hover:bg-slate-900/30 flex items-center justify-center transition-colors">
-                          <ZoomIn className="text-white opacity-0 group-hover:opacity-100" size={20} />
-                        </div>
-                      </button>
-                    </div>
-                  )}
+                  </button>
                 </div>
               )}
             </div>
@@ -1444,7 +1634,6 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
         </div>
       )}
 
-      {/* Lightbox */}
       {lightboxUrl && (
         <div
           onClick={() => setLightboxUrl(null)}
