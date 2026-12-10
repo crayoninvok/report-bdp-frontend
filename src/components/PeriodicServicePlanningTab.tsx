@@ -8,8 +8,13 @@ import {
   ChevronRight,
   Loader2,
   Info,
+  FileCheck,
+  X,
+  CheckCircle2,
+  RotateCcw,
 } from "lucide-react";
 import * as XLSX from "xlsx";
+import { ApprovedStamp, formatIndoFullDate } from "./DailyPlanApprovalModal";
 import {
   MasterUnit,
   PeriodicInspectionItem,
@@ -28,6 +33,81 @@ import {
   PlanningManualMap,
   savePlanningManualMap,
 } from "../utils/pmPlanningHelpers";
+
+interface PlanningSigner {
+  key: string;
+  roleTitle: string;
+  position: string;
+  name: string;
+  date: string;
+  isApproved: boolean;
+}
+
+interface PlanningApprovalData {
+  documentLocation: string;
+  documentDate: string;
+  signers: PlanningSigner[];
+}
+
+function getDefaultPlanningApprovalData(site: string): PlanningApprovalData {
+  const today = new Date().toISOString().slice(0, 10);
+  const location =
+    site === "Senyiur" ? "Senyiur" : site === "MuaraPahu" ? "Muara Pahu" : "Site BDP";
+  return {
+    documentLocation: location,
+    documentDate: today,
+    signers: [
+      {
+        key: "planner",
+        roleTitle: "Dibuat Oleh :",
+        position: "Maintenance Planner",
+        name: "Maintenance Planner",
+        date: today,
+        isApproved: true,
+      },
+      {
+        key: "maint_supt",
+        roleTitle: "Disetujui Oleh :",
+        position: "Maintenance Superintendent",
+        name: "Maintenance Superintendent",
+        date: today,
+        isApproved: true,
+      },
+      {
+        key: "log_supt",
+        roleTitle: "Disetujui Oleh :",
+        position: "Logistic Superintendent",
+        name: "Logistic Superintendent",
+        date: today,
+        isApproved: true,
+      },
+      {
+        key: "prod_supt",
+        roleTitle: "Disetujui Oleh :",
+        position: "Production Superintendent",
+        name: "Production Superintendent",
+        date: today,
+        isApproved: true,
+      },
+      {
+        key: "deputy_pm",
+        roleTitle: "Diketahui Oleh :",
+        position: "Deputy Project Manager",
+        name: "Deputy Project Manager",
+        date: today,
+        isApproved: true,
+      },
+      {
+        key: "pm",
+        roleTitle: "Diketahui Oleh :",
+        position: "Project Manager",
+        name: "Project Manager",
+        date: today,
+        isApproved: true,
+      },
+    ],
+  };
+}
 
 interface PeriodicServicePlanningTabProps {
   mode: "weekly" | "monthly";
@@ -49,6 +129,40 @@ export const PeriodicServicePlanningTab: React.FC<PeriodicServicePlanningTabProp
   );
   const [monthlyItems, setMonthlyItems] = useState<PeriodicInspectionItem[]>([]);
   const [isLoadingMonth, setIsLoadingMonth] = useState(false);
+  const [isPrintModalOpen, setIsPrintModalOpen] = useState(false);
+  const [isApprovalModalOpen, setIsApprovalModalOpen] = useState(false);
+
+  const approvalStorageKey = `bdp_pm_planning_approval_${mode}_${selectedSite}`;
+  const [approvalData, setApprovalData] = useState<PlanningApprovalData>(() => {
+    if (typeof window !== "undefined") {
+      try {
+        const saved = localStorage.getItem(approvalStorageKey);
+        if (saved) return JSON.parse(saved);
+      } catch {}
+    }
+    return getDefaultPlanningApprovalData(selectedSite);
+  });
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    try {
+      const saved = localStorage.getItem(approvalStorageKey);
+      if (saved) {
+        setApprovalData(JSON.parse(saved));
+        return;
+      }
+    } catch {}
+    setApprovalData(getDefaultPlanningApprovalData(selectedSite));
+  }, [approvalStorageKey, selectedSite]);
+
+  const saveApprovalData = (next: PlanningApprovalData) => {
+    setApprovalData(next);
+    if (typeof window !== "undefined") {
+      try {
+        localStorage.setItem(approvalStorageKey, JSON.stringify(next));
+      } catch {}
+    }
+  };
 
   // Fetch full-month Daily Planning items when in monthly mode
   useEffect(() => {
@@ -180,11 +294,6 @@ export const PeriodicServicePlanningTab: React.FC<PeriodicServicePlanningTabProp
       mode === "weekly"
         ? "Periodic Service - Weekly Planning Maintenance"
         : "Periodic Service - Monthly Planning Maintenance";
-    const todayId = new Date().toLocaleDateString("id-ID", {
-      day: "2-digit",
-      month: "long",
-      year: "numeric",
-    });
 
     const rowsHtml = rows
       .map(
@@ -209,6 +318,34 @@ export const PeriodicServicePlanningTab: React.FC<PeriodicServicePlanningTabProp
       )
       .join("");
 
+    const signersHtml = approvalData.signers
+      .map(
+        (s) => `
+        <div class="sig-box">
+          <div>
+            <div style="font-size:8px;color:#64748b;text-transform:uppercase;font-weight:700;">${s.roleTitle}</div>
+            <div style="font-size:9.5px;font-weight:800;color:#0f172a;margin-top:1px;">${s.position}</div>
+          </div>
+          <div style="margin:6px 0;min-height:36px;display:flex;align-items:center;justify-content:center;">
+            ${
+              s.isApproved
+                ? `<div style="display:inline-flex;flex-direction:column;align-items:center;border:2px solid #059669;background:#ecfdf5;border-radius:6px;padding:3px 8px;transform:rotate(-2deg);">
+                    <div style="color:#047857;font-weight:900;font-size:10px;letter-spacing:1.2px;">&#10003; APPROVED</div>
+                    <div style="color:#065f46;font-weight:700;font-size:7.5px;margin-top:1px;">${
+                      formatIndoFullDate(s.date) || s.date
+                    }</div>
+                  </div>`
+                : `<div style="font-size:8.5px;color:#94a3b8;font-style:italic;">(Belum disahkan)</div>`
+            }
+          </div>
+          <div style="border-top:1px solid #cbd5e1;padding-top:4px;">
+            <div style="font-size:9.5px;font-weight:800;text-decoration:underline;color:#0f172a;">${s.name}</div>
+            <div style="font-size:8px;color:#64748b;">Tgl: ${s.date}</div>
+          </div>
+        </div>`
+      )
+      .join("");
+
     win.document.write(`<!doctype html><html><head><title>${title}</title>
       <style>
         @page { size: A4 landscape; margin: 10mm; }
@@ -220,8 +357,8 @@ export const PeriodicServicePlanningTab: React.FC<PeriodicServicePlanningTabProp
         th, td { border:1px solid #334155; padding:3px 4px; }
         thead th { background:#0f2744; color:#fff; text-align:center; }
         tfoot td { background:#f1f5f9; font-weight:700; }
-        .sigs { display:grid; grid-template-columns:repeat(6, 1fr); gap:10px; margin-top:18px; font-size:9px; }
-        .sig-box { display:flex; flex-direction:column; justify-content:space-between; min-height:70px; }
+        .sigs { display:grid; grid-template-columns:repeat(6, 1fr); gap:8px; margin-top:8px; font-size:9px; }
+        .sig-box { border:1px solid #cbd5e1; border-radius:8px; padding:6px; text-align:center; display:flex; flex-direction:column; justify-content:space-between; min-height:95px; }
       </style></head><body>
       <div class="hdr">
         <div>
@@ -274,15 +411,10 @@ export const PeriodicServicePlanningTab: React.FC<PeriodicServicePlanningTabProp
           </tr>
         </tfoot>
       </table>
-      <div style="margin-top:14px;font-size:10px;">${siteLabel}, ${todayId}</div>
-      <div class="sigs">
-        <div class="sig-box"><div>Dibuat Oleh :</div><div><strong>Maintenance Planner</strong></div></div>
-        <div class="sig-box"><div>Disetujui Oleh :</div><div><strong>Maintenance Superintendent</strong></div></div>
-        <div class="sig-box"><div>Disetujui Oleh :</div><div><strong>Logistic Superintendent</strong></div></div>
-        <div class="sig-box"><div>Disetujui Oleh :</div><div><strong>Production Superintendent</strong></div></div>
-        <div class="sig-box"><div>Diketahui Oleh :</div><div><strong>Deputy Project Manager</strong></div></div>
-        <div class="sig-box"><div>Diketahui Oleh :</div><div><strong>Project Manager</strong></div></div>
+      <div style="margin-top:12px;font-size:10px;font-weight:700;">
+        ${approvalData.documentLocation}, ${formatIndoFullDate(approvalData.documentDate)}
       </div>
+      <div class="sigs">${signersHtml}</div>
       </body></html>`);
     win.document.close();
     win.focus();
@@ -361,7 +493,16 @@ export const PeriodicServicePlanningTab: React.FC<PeriodicServicePlanningTabProp
 
           <button
             type="button"
-            onClick={handlePrintPdf}
+            onClick={() => setIsApprovalModalOpen(true)}
+            className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-700 hover:bg-emerald-100 text-xs font-bold cursor-pointer"
+          >
+            <FileCheck size={14} />
+            Lembar Pengesahan
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setIsPrintModalOpen(true)}
             className="flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
           >
             <Printer size={14} />
@@ -608,35 +749,296 @@ export const PeriodicServicePlanningTab: React.FC<PeriodicServicePlanningTabProp
         )}
       </div>
 
-      {/* Signatures Block matching Mockup Page 2 & 3 */}
+      {/* Signatures Block matching Mockup Page 2 & 3 + Cap Approved */}
       <div className="pt-3 border-t border-slate-100 text-[11px] text-slate-700 space-y-3">
-        <div className="font-semibold">
-          {siteLabel},{" "}
-          {new Date().toLocaleDateString("id-ID", {
-            day: "2-digit",
-            month: "long",
-            year: "numeric",
-          })}
+        <div className="flex items-center justify-between">
+          <span className="font-bold text-slate-800">
+            {approvalData.documentLocation}, {formatIndoFullDate(approvalData.documentDate)}
+          </span>
+          <button
+            type="button"
+            onClick={() => setIsApprovalModalOpen(true)}
+            className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 hover:text-emerald-800 cursor-pointer"
+          >
+            <FileCheck size={13} />
+            Atur Cap Approved &amp; Nama Penandatangan
+          </button>
         </div>
-        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4">
-          {[
-            { role: "Dibuat Oleh :", title: "Maintenance Planner" },
-            { role: "Disetujui Oleh :", title: "Maintenance Superintendent" },
-            { role: "Disetujui Oleh :", title: "Logistic Superintendent" },
-            { role: "Disetujui Oleh :", title: "Production Superintendent" },
-            { role: "Diketahui Oleh :", title: "Deputy Project Manager" },
-            { role: "Diketahui Oleh :", title: "Project Manager" },
-          ].map((sig) => (
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
+          {approvalData.signers.map((sig) => (
             <div
-              key={sig.title}
-              className="p-2.5 rounded-xl border border-slate-200 bg-slate-50/50 flex flex-col justify-between min-h-20"
+              key={sig.key}
+              className="p-2.5 rounded-xl border border-slate-200 bg-white flex flex-col justify-between min-h-32 text-center"
             >
-              <span className="text-[10px] text-slate-500">{sig.role}</span>
-              <span className="font-extrabold text-slate-800">{sig.title}</span>
+              <div>
+                <span className="text-[9.5px] font-bold uppercase text-slate-400 block">
+                  {sig.roleTitle}
+                </span>
+                <span className="text-[11px] font-extrabold text-slate-800 block mt-0.5">
+                  {sig.position}
+                </span>
+              </div>
+              <div className="my-2 flex items-center justify-center">
+                {sig.isApproved ? (
+                  <ApprovedStamp dateStr={sig.date} isCompact />
+                ) : (
+                  <span className="text-[10px] text-slate-300 italic">(Belum disahkan)</span>
+                )}
+              </div>
+              <div className="pt-1.5 border-t border-slate-100">
+                <span className="text-[11px] font-bold text-slate-900 block underline">
+                  {sig.name}
+                </span>
+                <span className="text-[9px] text-slate-500">Tgl: {sig.date}</span>
+              </div>
             </div>
           ))}
         </div>
       </div>
+
+      {/* Print / PDF Preview Modal with Lembar Pengesahan */}
+      {isPrintModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-5">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-6xl max-h-[92vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-3.5 bg-slate-900 text-white flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h3 className="text-sm font-black">
+                  Preview &amp; Lembar Pengesahan &bull;{" "}
+                  {mode === "weekly" ? "Weekly Planning" : "Monthly Planning"}
+                </h3>
+                <p className="text-[11px] text-slate-300">
+                  Pastikan cap APPROVED dan nama penandatangan sudah sesuai sebelum mencetak PDF.
+                </p>
+              </div>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setIsApprovalModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold cursor-pointer"
+                >
+                  <FileCheck size={14} />
+                  Atur Cap Approved
+                </button>
+                <button
+                  type="button"
+                  onClick={handlePrintPdf}
+                  className="inline-flex items-center gap-1.5 px-4 py-1.5 rounded-xl bg-[#e95623] hover:bg-[#d84818] text-white text-xs font-black cursor-pointer"
+                >
+                  <Printer size={14} />
+                  Cetak / Print PDF
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsPrintModalOpen(false)}
+                  className="p-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-white cursor-pointer"
+                >
+                  <X size={16} />
+                </button>
+              </div>
+            </div>
+
+            <div className="flex-1 overflow-y-auto p-5 bg-slate-100 space-y-4">
+              <div className="bg-white rounded-xl border border-slate-200 p-5 shadow-xs space-y-4">
+                <div className="flex items-end justify-between border-b-2 border-slate-900 pb-3">
+                  <div>
+                    <h4 className="text-sm font-black text-slate-900">
+                      Periodic Service &ndash;{" "}
+                      {mode === "weekly"
+                        ? "Weekly Planning Maintenance"
+                        : "Monthly Planning Maintenance"}
+                    </h4>
+                    <p className="text-[11px] font-bold text-[#e95623]">
+                      PT BATARA DHARMA PERSADA &bull; PLANT &amp; MAINTENANCE DEPARTMENT -{" "}
+                      {siteLabel}
+                    </p>
+                    <p className="text-[11px] text-slate-500">Periode: {periodLabel}</p>
+                  </div>
+                  <div className="text-xs font-bold text-slate-700">
+                    Plan PA = (MOHH &minus; Total BD) / MOHH
+                  </div>
+                </div>
+
+                <div className="text-xs text-slate-600">
+                  Total POP: <strong>{totals.pop}</strong> Unit &bull; Service:{" "}
+                  <strong>{totals.ps1 + totals.ps2 + totals.ps3 + totals.ps4}</strong> &bull; Total
+                  B/D: <strong>{totals.totalBd.toFixed(2)}</strong> &bull; Plan PA:{" "}
+                  <strong className="text-emerald-700">{totals.planPa.toFixed(2)}%</strong>
+                </div>
+
+                <div className="pt-2 border-t border-slate-200 space-y-2.5">
+                  <div className="text-xs font-bold text-slate-800">
+                    Lembar Pengesahan ({approvalData.documentLocation},{" "}
+                    {formatIndoFullDate(approvalData.documentDate)})
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5">
+                    {approvalData.signers.map((sig) => (
+                      <div
+                        key={sig.key}
+                        className="border border-slate-300 rounded-xl p-2.5 bg-white flex flex-col justify-between min-h-32 text-center"
+                      >
+                        <div>
+                          <span className="text-[9px] font-bold uppercase text-slate-400 block">
+                            {sig.roleTitle}
+                          </span>
+                          <span className="text-[11px] font-black text-slate-800 block">
+                            {sig.position}
+                          </span>
+                        </div>
+                        <div className="my-2 flex items-center justify-center">
+                          {sig.isApproved ? (
+                            <ApprovedStamp dateStr={sig.date} isCompact />
+                          ) : (
+                            <span className="text-[10px] text-slate-300 italic">
+                              (Belum disahkan)
+                            </span>
+                          )}
+                        </div>
+                        <div className="pt-1.5 border-t border-slate-200">
+                          <span className="text-[11px] font-black text-slate-900 block underline">
+                            {sig.name}
+                          </span>
+                          <span className="text-[9px] text-slate-500">Tgl: {sig.date}</span>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {/* Modal Editor Lembar Pengesahan (Cap Approved) */}
+      {isApprovalModalOpen && (
+        <div className="fixed inset-0 z-60 bg-slate-950/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-4">
+          <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-3xl max-h-[90vh] flex flex-col overflow-hidden">
+            <div className="px-5 py-3.5 border-b border-slate-100 flex items-center justify-between bg-slate-50">
+              <div className="flex items-center gap-2">
+                <FileCheck size={18} className="text-emerald-600" />
+                <div>
+                  <h3 className="text-sm font-extrabold text-slate-900">
+                    Pengaturan Lembar Pengesahan &amp; Cap Approved
+                  </h3>
+                  <p className="text-[11px] text-slate-500">
+                    Sesuaikan nama penandatangan, tanggal, dan status cap APPROVED sebelum cetak PDF.
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => setIsApprovalModalOpen(false)}
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="p-5 overflow-y-auto space-y-4 text-xs">
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Lokasi Dokumen</label>
+                  <input
+                    type="text"
+                    value={approvalData.documentLocation}
+                    onChange={(e) =>
+                      saveApprovalData({ ...approvalData, documentLocation: e.target.value })
+                    }
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white focus:outline-hidden"
+                  />
+                </div>
+                <div>
+                  <label className="block font-bold text-slate-700 mb-1">Tanggal Dokumen</label>
+                  <input
+                    type="date"
+                    value={approvalData.documentDate}
+                    onChange={(e) =>
+                      saveApprovalData({ ...approvalData, documentDate: e.target.value })
+                    }
+                    className="w-full px-3 py-1.5 rounded-lg border border-slate-200 bg-white focus:outline-hidden"
+                  />
+                </div>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                {approvalData.signers.map((sig, idx) => (
+                  <div
+                    key={sig.key}
+                    className="p-3 rounded-xl border border-slate-200 bg-white space-y-2"
+                  >
+                    <div className="flex items-center justify-between">
+                      <div>
+                        <span className="text-[10px] font-bold text-slate-400 uppercase block">
+                          {sig.roleTitle}
+                        </span>
+                        <span className="font-extrabold text-slate-900">{sig.position}</span>
+                      </div>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const updated = [...approvalData.signers];
+                          updated[idx] = { ...sig, isApproved: !sig.isApproved };
+                          saveApprovalData({ ...approvalData, signers: updated });
+                        }}
+                        className={`inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-[10px] font-extrabold border cursor-pointer ${
+                          sig.isApproved
+                            ? "bg-emerald-50 text-emerald-700 border-emerald-300"
+                            : "bg-slate-100 text-slate-500 border-slate-200"
+                        }`}
+                      >
+                        <CheckCircle2 size={12} />
+                        {sig.isApproved ? "APPROVED" : "Belum Cap"}
+                      </button>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-2">
+                      <input
+                        type="text"
+                        value={sig.name}
+                        placeholder="Nama Lengkap"
+                        onChange={(e) => {
+                          const updated = [...approvalData.signers];
+                          updated[idx] = { ...sig, name: e.target.value };
+                          saveApprovalData({ ...approvalData, signers: updated });
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-hidden"
+                      />
+                      <input
+                        type="date"
+                        value={sig.date}
+                        onChange={(e) => {
+                          const updated = [...approvalData.signers];
+                          updated[idx] = { ...sig, date: e.target.value };
+                          saveApprovalData({ ...approvalData, signers: updated });
+                        }}
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-hidden"
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="px-5 py-3 border-t border-slate-100 flex items-center justify-between bg-slate-50">
+              <button
+                type="button"
+                onClick={() => saveApprovalData(getDefaultPlanningApprovalData(selectedSite))}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:bg-slate-100 text-xs font-bold cursor-pointer"
+              >
+                <RotateCcw size={13} />
+                Reset Default
+              </button>
+              <button
+                type="button"
+                onClick={() => setIsApprovalModalOpen(false)}
+                className="px-4 py-1.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
+              >
+                Selesai
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 };
