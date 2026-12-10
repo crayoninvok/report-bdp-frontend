@@ -207,6 +207,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
           icon: Ticket,
         },
         {
+          id: "occupied-building",
+          label: "Occupied Building",
+          icon: Building2,
+        },
+        {
           id: "master-manpower",
           label: "Master Manpower Data",
           icon: Users,

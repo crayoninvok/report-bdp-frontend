@@ -46,6 +46,7 @@ import { WorkAreaInspectionFormPage } from "../components/WorkAreaInspectionForm
 import { SheObservationView } from "../components/SheObservationView";
 import { MinePermitView } from "../components/MinePermitView";
 import { IncidentReportView } from "../components/IncidentReportView";
+import { OccupiedBuildingView } from "../components/OccupiedBuildingView";
 
 import {
   Menu,
@@ -357,6 +358,8 @@ export default function Home() {
                       ? "Human Resource & Development • Rooster Controlling"
                       : activeMenu === "ticket-plafon-controlling"
                       ? "Human Resource & Development • Ticket Plafon Controlling"
+                      : activeMenu === "occupied-building"
+                      ? "Human Resource & Development • Occupied Building"
                       : activeMenu === "master-manpower"
                       ? "Human Resource & Development • Master Manpower Data"
                       : activeMenu === "she-dashboard"
@@ -699,6 +702,8 @@ export default function Home() {
             <RoosterControllingView user={currentUser} />
           ) : activeMenu === "ticket-plafon-controlling" ? (
             <TicketPlafonMonitoringView user={currentUser} />
+          ) : activeMenu === "occupied-building" ? (
+            <OccupiedBuildingView user={currentUser} />
           ) : activeMenu === "master-manpower" ? (
             <MasterManpowerView user={currentUser} />
           ) : activeMenu === "she-dashboard" ? (
