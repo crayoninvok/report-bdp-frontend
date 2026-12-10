@@ -499,7 +499,10 @@ export async function getRoosterList(params?: {
   if (params?.search) query.set("search", params.search);
 
   const qs = query.toString();
-  const res = await fetch(`${API_BASE_URL}/manpower/rooster${qs ? `?${qs}` : ""}`);
+  const res = await fetch(`${API_BASE_URL}/manpower/rooster${qs ? `?${qs}` : ""}`, {
+    headers: { "Content-Type": "application/json" },
+    cache: "no-store",
+  });
   const json = await res.json();
   if (!res.ok || !json.success) {
     throw new Error(json.error || "Gagal memuat data Rooster Controlling");

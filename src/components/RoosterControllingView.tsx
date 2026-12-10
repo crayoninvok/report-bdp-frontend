@@ -51,6 +51,33 @@ function addDaysYmdClient(ymd: string, days: number): string {
   return new Date(ms).toISOString().slice(0, 10);
 }
 
+/**
+ * Roster Controlling hanya mencakup karyawan site, sehingga BoD (Board of Directors)
+ * dan karyawan yang berlokasi di HO Jakarta disaring juga di sisi klien sebagai
+ * jaring pengaman bila respons API masih membawa data lama.
+ */
+const BOD_DEPARTMENT_PATTERN = /^(b\.?\s*o\.?\s*d\.?|board\s+of\s+directors?)$/i;
+const HEAD_OFFICE_BRANCH_PATTERN = /^(ho|h\.?o\.?|head\s*office)(\s*jakarta)?$/i;
+
+function isBodDepartment(organization?: string | null): boolean {
+  const value = (organization || "").trim();
+  if (!value) return false;
+  return BOD_DEPARTMENT_PATTERN.test(value);
+}
+
+function isHeadOfficeBranch(branchName?: string | null): boolean {
+  const value = (branchName || "").trim();
+  if (!value) return false;
+  return HEAD_OFFICE_BRANCH_PATTERN.test(value);
+}
+
+function isExcludedFromRooster(row: {
+  organization?: string | null;
+  branchName?: string | null;
+}): boolean {
+  return isBodDepartment(row.organization) || isHeadOfficeBranch(row.branchName);
+}
+
 export const RoosterControllingView: React.FC<RoosterControllingViewProps> = ({ user }) => {
   const { showSuccess, showError } = useNotification();
 
@@ -101,9 +128,46 @@ export const RoosterControllingView: React.FC<RoosterControllingViewProps> = ({ 
         status: statusFilter,
         search: searchQuery.trim() || undefined,
       });
-      setRows(res.data || []);
-      setSummary(res.summary);
-      setDepartments(res.filters?.departments || []);
+      const rawRows = res.data || [];
+      const scopedRows = rawRows.filter((r) => !isExcludedFromRooster(r));
+      const removedCount = rawRows.length - scopedRows.length;
+
+      setRows(scopedRows);
+      // Backend sudah mengecualikan BoD & HO Jakarta; penyesuaian ini hanya
+      // jaring pengaman bila respons masih membawa baris tersebut (mis. cache lama).
+      setSummary(
+        removedCount > 0
+          ? (() => {
+              const removed = rawRows.filter((r) => isExcludedFromRooster(r));
+              const next = { ...res.summary };
+              next.totalKaryawan = Math.max(0, next.totalKaryawan - removed.length);
+              next.onSite = Math.max(
+                0,
+                next.onSite -
+                  removed.filter((r) => r.roosterStatus === "ON_SITE" || r.roosterStatus === "STAND_BY")
+                    .length
+              );
+              next.onLeave = Math.max(
+                0,
+                next.onLeave - removed.filter((r) => r.roosterStatus === "ON_LEAVE").length
+              );
+              next.dueCuti = Math.max(
+                0,
+                next.dueCuti - removed.filter((r) => r.roosterStatus === "DUE_CUTI").length
+              );
+              next.overdueCuti = Math.max(
+                0,
+                next.overdueCuti - removed.filter((r) => r.roosterStatus === "OVERDUE_CUTI").length
+              );
+              next.belumDiatur = Math.max(
+                0,
+                next.belumDiatur - removed.filter((r) => r.roosterStatus === "BELUM_DIATUR").length
+              );
+              return next;
+            })()
+          : res.summary
+      );
+      setDepartments((res.filters?.departments || []).filter((d) => !isBodDepartment(d)));
       setPositions(res.filters?.positions || []);
     } catch (err: any) {
       showError(err?.message || "Gagal memuat data Rooster Controlling.");
@@ -119,6 +183,20 @@ export const RoosterControllingView: React.FC<RoosterControllingViewProps> = ({ 
   useEffect(() => {
     setCurrentPage(1);
   }, [selectedSite, deptFilter, posFilter, pohFilter, statusFilter, searchQuery]);
+
+  // Reset filter yang sudah tidak valid (mis. "BoD" yang kini dikecualikan)
+  // agar dropdown tidak menampilkan pilihan kosong dan query tidak mengembalikan 0 baris.
+  useEffect(() => {
+    if (deptFilter !== "ALL" && !departments.includes(deptFilter)) {
+      setDeptFilter("ALL");
+    }
+  }, [departments, deptFilter]);
+
+  useEffect(() => {
+    if (posFilter !== "ALL" && !positions.includes(posFilter)) {
+      setPosFilter("ALL");
+    }
+  }, [positions, posFilter]);
 
   const totalPages = Math.max(1, Math.ceil(rows.length / pageSize));
   const effectivePage = Math.min(currentPage, totalPages);

@@ -51,6 +51,18 @@ function getDaysColorClass(days: number | null): string {
   return "text-emerald-600";
 }
 
+/**
+ * Board of Directors (BoD) tidak termasuk cakupan monitoring Mine Permit,
+ * sehingga baris maupun opsi filter departemennya disaring juga di sisi klien.
+ */
+const BOD_DEPARTMENT_PATTERN = /^(b\.?\s*o\.?\s*d\.?|board\s+of\s+directors?)$/i;
+
+function isBodDepartment(organization?: string | null): boolean {
+  const value = (organization || "").trim();
+  if (!value) return false;
+  return BOD_DEPARTMENT_PATTERN.test(value);
+}
+
 export const MinePermitView: React.FC<MinePermitViewProps> = ({ user }) => {
   const { showSuccess, showError } = useNotification();
 
@@ -96,9 +108,34 @@ export const MinePermitView: React.FC<MinePermitViewProps> = ({ user }) => {
         status: statusFilter,
         search: searchQuery.trim() || undefined,
       });
-      setRows(res.data || []);
-      setSummary(res.summary);
-      setDepartments(res.filters?.departments || []);
+      const rawRows = res.data || [];
+      const scopedRows = rawRows.filter((r) => !isBodDepartment(r.organization));
+      const removedCount = rawRows.length - scopedRows.length;
+
+      setRows(scopedRows);
+      // Backend sudah mengecualikan BoD; penyesuaian ini hanya jaring pengaman
+      // bila respons masih membawa baris BoD (mis. cache lama).
+      setSummary(
+        removedCount > 0
+          ? (() => {
+              const removed = rawRows.filter((r) => isBodDepartment(r.organization));
+              const next = { ...res.summary };
+              next.totalKaryawan = Math.max(0, next.totalKaryawan - removed.length);
+              next.aktif = Math.max(0, next.aktif - removed.filter((r) => r.permitStatus === "AKTIF").length);
+              next.h45Expired = Math.max(
+                0,
+                next.h45Expired - removed.filter((r) => r.permitStatus === "H45_EXPIRED").length
+              );
+              next.expired = Math.max(0, next.expired - removed.filter((r) => r.permitStatus === "EXPIRED").length);
+              next.belumDiisi = Math.max(
+                0,
+                next.belumDiisi - removed.filter((r) => r.permitStatus === "BELUM_DIISI").length
+              );
+              return next;
+            })()
+          : res.summary
+      );
+      setDepartments((res.filters?.departments || []).filter((d) => !isBodDepartment(d)));
       setPositions(res.filters?.positions || []);
     } catch (err: any) {
       showError(err?.message || "Gagal memuat data Mine Permit.");
