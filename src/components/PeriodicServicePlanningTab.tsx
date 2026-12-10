@@ -624,7 +624,7 @@ export const PeriodicServicePlanningTab: React.FC<PeriodicServicePlanningTabProp
                               midlife: { ...(prev.midlife || {}), [k]: num },
                             }));
                           }}
-                          className="w-11 text-center py-1 rounded-sm bg-transparent hover:bg-slate-100 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#e95623] font-semibold"
+                          className="w-11 text-center py-1 rounded-sm bg-transparent hover:bg-slate-100 focus:outline-hidden focus:ring-1 focus:ring-[#e95623] font-semibold"
                         />
                       </td>
                     ))}
@@ -644,7 +644,7 @@ export const PeriodicServicePlanningTab: React.FC<PeriodicServicePlanningTabProp
                               overhaul: { ...(prev.overhaul || {}), [k]: num },
                             }));
                           }}
-                          className="w-11 text-center py-1 rounded-sm bg-transparent hover:bg-slate-100 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#e95623] font-semibold"
+                          className="w-11 text-center py-1 rounded-sm bg-transparent hover:bg-slate-100 focus:outline-hidden focus:ring-1 focus:ring-[#e95623] font-semibold"
                         />
                       </td>
                     ))}
@@ -663,7 +663,7 @@ export const PeriodicServicePlanningTab: React.FC<PeriodicServicePlanningTabProp
                             schBdEst: num,
                           }));
                         }}
-                        className="w-16 text-right px-1.5 py-1 rounded-sm bg-transparent hover:bg-slate-100 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#e95623] font-semibold"
+                        className="w-16 text-right px-1.5 py-1 rounded-sm bg-transparent hover:bg-slate-100 focus:outline-hidden focus:ring-1 focus:ring-[#e95623] font-semibold"
                       />
                     </td>
 
@@ -681,7 +681,7 @@ export const PeriodicServicePlanningTab: React.FC<PeriodicServicePlanningTabProp
                             unschBdEst: num,
                           }));
                         }}
-                        className="w-16 text-right px-1.5 py-1 rounded-sm bg-transparent hover:bg-slate-100 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#e95623] font-semibold"
+                        className="w-16 text-right px-1.5 py-1 rounded-sm bg-transparent hover:bg-slate-100 focus:outline-hidden focus:ring-1 focus:ring-[#e95623] font-semibold"
                       />
                     </td>
 
@@ -703,7 +703,7 @@ export const PeriodicServicePlanningTab: React.FC<PeriodicServicePlanningTabProp
                             remark: val,
                           }));
                         }}
-                        className="w-full px-2 py-1 rounded-sm bg-transparent hover:bg-slate-100 focus:bg-white focus:outline-hidden focus:ring-1 focus:ring-[#e95623] text-[11px]"
+                        className="w-full px-2 py-1 rounded-sm bg-transparent hover:bg-slate-100 focus:outline-hidden focus:ring-1 focus:ring-[#e95623] text-[11px]"
                       />
                     </td>
                   </tr>
@@ -1001,7 +1001,7 @@ export const PeriodicServicePlanningTab: React.FC<PeriodicServicePlanningTabProp
                           updated[idx] = { ...sig, name: e.target.value };
                           saveApprovalData({ ...approvalData, signers: updated });
                         }}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-hidden"
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-1 focus:ring-[#e95623]"
                       />
                       <input
                         type="date"
@@ -1011,7 +1011,7 @@ export const PeriodicServicePlanningTab: React.FC<PeriodicServicePlanningTabProp
                           updated[idx] = { ...sig, date: e.target.value };
                           saveApprovalData({ ...approvalData, signers: updated });
                         }}
-                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:bg-white focus:outline-hidden"
+                        className="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-1 focus:ring-[#e95623]"
                       />
                     </div>
                   </div>
