@@ -1,4 +1,9 @@
 import * as XLSX from "xlsx";
+import {
+  buildPlanningRows,
+  buildPlanningWorksheet,
+  loadPlanningManualMap,
+} from "./pmPlanningHelpers";
 import { DaySchedule, MasterUnit, PeriodicInspectionItem, WeeklyScheduleData } from "../services/plantService";
 
 export const PM_SERVICE_TYPES = [
@@ -811,6 +816,47 @@ export function exportPmScheduleExcel(params: {
   XLSX.utils.book_append_sheet(wb, wsKpi, "KPI Compliance");
   XLSX.utils.book_append_sheet(wb, wsSummary, "Ringkasan Harian");
   XLSX.utils.book_append_sheet(wb, wsDetail, "Daftar Detail Servis");
+
+  // Append Weekly Planning & Monthly Planning KPI sheets
+  const weekPeriodKey = startDate || new Date().toISOString().slice(0, 10);
+  const monthPeriodKey = (startDate || new Date().toISOString().slice(0, 10)).slice(0, 7);
+  const weeklyManual = loadPlanningManualMap("weekly", selectedSite, weekPeriodKey);
+  const monthlyManual = loadPlanningManualMap("monthly", selectedSite, monthPeriodKey);
+
+  const weeklyBuilt = buildPlanningRows({
+    masterUnits,
+    items: filteredRows,
+    selectedSite,
+    periodDays: 7,
+    manualMap: weeklyManual,
+  });
+  const wsWeeklyPlan = buildPlanningWorksheet({
+    mode: "weekly",
+    selectedSite,
+    periodLabel: `${startDate} s.d. ${endDate}`,
+    rows: weeklyBuilt.rows,
+    totals: weeklyBuilt.totals,
+  });
+
+  const [mYr, mMo] = monthPeriodKey.split("-").map((n) => parseInt(n, 10));
+  const daysInMonth = mYr && mMo ? new Date(mYr, mMo, 0).getDate() : 30;
+  const monthlyBuilt = buildPlanningRows({
+    masterUnits,
+    items: filteredRows,
+    selectedSite,
+    periodDays: daysInMonth,
+    manualMap: monthlyManual,
+  });
+  const wsMonthlyPlan = buildPlanningWorksheet({
+    mode: "monthly",
+    selectedSite,
+    periodLabel: monthPeriodKey,
+    rows: monthlyBuilt.rows,
+    totals: monthlyBuilt.totals,
+  });
+
+  XLSX.utils.book_append_sheet(wb, wsWeeklyPlan, "Weekly Planning");
+  XLSX.utils.book_append_sheet(wb, wsMonthlyPlan, "Monthly Planning");
 
   const safeStart = (startDate || "start").replace(/-/g, "");
   const safeEnd = (endDate || "end").replace(/-/g, "");

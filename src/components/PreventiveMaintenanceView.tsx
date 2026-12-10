@@ -44,6 +44,7 @@ import {
 import { PreventiveMaintenanceRadarTab } from "./PreventiveMaintenanceRadarTab";
 import { PeriodicServiceKpiSection } from "./PeriodicServiceKpiSection";
 import { DailyPlanServiceTab } from "./DailyPlanServiceTab";
+import { PeriodicServicePlanningTab } from "./PeriodicServicePlanningTab";
 import {
   CompletionActualInput,
   PendingConfirmAction,
@@ -79,7 +80,13 @@ interface PreventiveMaintenanceViewProps {
   onNavigateToMasterUnit?: () => void;
 }
 
-type ActiveTabType = "weekly" | "daily-plan" | "detail" | "radar";
+type ActiveTabType =
+  | "weekly"
+  | "daily-plan"
+  | "detail"
+  | "radar"
+  | "weekly-planning"
+  | "monthly-planning";
 
 /** Shifts a YYYY-MM-DD date string by N days safely in local calendar time. */
 function shiftDateString(dateStr: string, deltaDays: number): string {
@@ -909,6 +916,32 @@ export const PreventiveMaintenanceView: React.FC<
               </span>
             )}
           </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("weekly-planning")}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+              activeTab === "weekly-planning"
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <Calendar size={15} className={activeTab === "weekly-planning" ? "text-[#e95623]" : ""} />
+            <span>Weekly Planning</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setActiveTab("monthly-planning")}
+            className={`flex items-center gap-2 px-4 py-2 rounded-xl text-xs font-extrabold transition-all cursor-pointer ${
+              activeTab === "monthly-planning"
+                ? "bg-white text-slate-900 shadow-xs"
+                : "text-slate-600 hover:text-slate-900"
+            }`}
+          >
+            <FileSpreadsheet size={15} className={activeTab === "monthly-planning" ? "text-[#e95623]" : ""} />
+            <span>Monthly Planning</span>
+          </button>
         </div>
 
         {/* Week Navigation on Weekly Tab */}
@@ -1435,6 +1468,28 @@ export const PreventiveMaintenanceView: React.FC<
             })}
           </div>
         </div>
+      )}
+
+      {/* =================================================================== */}
+      {/* TAB: WEEKLY & MONTHLY PLANNING                                      */}
+      {/* =================================================================== */}
+      {activeTab === "weekly-planning" && (
+        <PeriodicServicePlanningTab
+          mode="weekly"
+          selectedSite={selectedSite}
+          masterUnits={masterUnits}
+          scheduleData={scheduleData}
+          onShiftWeek={(delta) => setAnchorDate((d) => shiftDateString(d, delta))}
+        />
+      )}
+
+      {activeTab === "monthly-planning" && (
+        <PeriodicServicePlanningTab
+          mode="monthly"
+          selectedSite={selectedSite}
+          masterUnits={masterUnits}
+          scheduleData={scheduleData}
+        />
       )}
 
       {/* =================================================================== */}
