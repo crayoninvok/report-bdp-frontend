@@ -569,7 +569,7 @@ export const DailyBreakdownPrintModal: React.FC<DailyBreakdownPrintModalProps> =
 
         {/* A4 Preview Canvas */}
         <div className="p-4 sm:p-6 overflow-y-auto bg-slate-100 flex-1">
-          <div className="bg-white border border-slate-300 shadow-sm mx-auto max-w-[800px] p-6 sm:p-8 text-slate-900 text-[11px] leading-relaxed">
+          <div className="bg-white border border-slate-300 shadow-sm mx-auto max-w-200 p-6 sm:p-8 text-slate-900 text-[11px] leading-relaxed">
             {/* Header */}
             <div className="flex items-start justify-between pb-3 border-b-2 border-slate-900 mb-5">
               <div>
@@ -633,7 +633,7 @@ export const DailyBreakdownPrintModal: React.FC<DailyBreakdownPrintModalProps> =
               <div className="text-[11px] font-black uppercase text-slate-800 border-l-4 border-blue-600 pl-2 mb-2">
                 DESKRIPSI KENDALA &amp; GEJALA KERUSAKAN
               </div>
-              <div className="border border-slate-300 rounded-md p-3 min-h-[54px] whitespace-pre-wrap">
+              <div className="border border-slate-300 rounded-md p-3 min-h-13.5 whitespace-pre-wrap">
                 {item.breakdownDescription || "-"}
               </div>
             </div>
@@ -643,7 +643,7 @@ export const DailyBreakdownPrintModal: React.FC<DailyBreakdownPrintModalProps> =
               <div className="text-[11px] font-black uppercase text-slate-800 border-l-4 border-blue-600 pl-2 mb-2">
                 AKAR MASALAH (ROOT CAUSE ANALYSIS)/ ALASAN KERUSAKAN
               </div>
-              <div className="border border-slate-300 rounded-md p-3 min-h-[54px] whitespace-pre-wrap">
+              <div className="border border-slate-300 rounded-md p-3 min-h-13.5 whitespace-pre-wrap">
                 {rootCause || "-"}
               </div>
             </div>
@@ -695,7 +695,7 @@ export const DailyBreakdownPrintModal: React.FC<DailyBreakdownPrintModalProps> =
               <div className="text-[11px] font-black uppercase text-slate-800 border-l-4 border-blue-600 pl-2 mb-2">
                 TINDAKAN PERBAIKAN &amp; CATATAN
               </div>
-              <div className="border border-slate-300 rounded-md p-3 min-h-[54px] whitespace-pre-wrap">
+              <div className="border border-slate-300 rounded-md p-3 min-h-13.5 whitespace-pre-wrap">
                 {item.detailActivity || "-"}
               </div>
             </div>
