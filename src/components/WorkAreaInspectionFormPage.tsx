@@ -89,6 +89,8 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
   const getDefaultAnswerForMode = (mode: ChecklistMode): string => {
     if (mode === "YA_TIDAK") return "YA";
     if (mode === "GOOD_FAIR_POOR") return "GOOD / BAIK";
+    if (mode === "OK_TIDAK_OK") return "OK";
+    if (mode === "AMAN_TIDAK_AMAN_NA") return "Aman";
     return "AMAN";
   };
 
@@ -247,6 +249,22 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
               else if (ans.answer === "POOR / BURUK") {
                 findingsCount++;
                 findingsDesc += `${q}: ${ans.answer}${ans.customAnswer ? ` (${ans.customAnswer})` : ""}; `;
+              }
+            }
+          } else if (
+            activeChecklist.mode === "OK_TIDAK_OK" ||
+            activeChecklist.mode === "AMAN_TIDAK_AMAN_NA"
+          ) {
+            if (ans.answer !== "N/A") {
+              applicableCount++;
+              const isBad =
+                (activeChecklist.mode === "OK_TIDAK_OK" && ans.answer === "Tidak OK") ||
+                (activeChecklist.mode === "AMAN_TIDAK_AMAN_NA" && ans.answer === "Tidak Aman");
+              if (isBad) {
+                findingsCount++;
+                findingsDesc += `${q}: ${ans.answer}${ans.customAnswer ? ` (${ans.customAnswer})` : ""}; `;
+              } else {
+                scoreSum += 100;
               }
             }
           } else {
@@ -644,6 +662,10 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
                     ? "YA"
                     : activeChecklist.mode === "GOOD_FAIR_POOR"
                     ? "GOOD"
+                    : activeChecklist.mode === "OK_TIDAK_OK"
+                    ? "OK"
+                    : activeChecklist.mode === "AMAN_TIDAK_AMAN_NA"
+                    ? "Aman"
                     : "AMAN"}
                 </span>
               </button>
@@ -734,7 +756,9 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
                 const isBad =
                   (activeChecklist.mode === "AMAN_TIDAK_AMAN" && currentAnswer === "TIDAK AMAN") ||
                   (activeChecklist.mode === "YA_TIDAK" && currentAnswer === "TIDAK") ||
-                  (activeChecklist.mode === "GOOD_FAIR_POOR" && currentAnswer === "POOR / BURUK");
+                  (activeChecklist.mode === "GOOD_FAIR_POOR" && currentAnswer === "POOR / BURUK") ||
+                  (activeChecklist.mode === "OK_TIDAK_OK" && currentAnswer === "Tidak OK") ||
+                  (activeChecklist.mode === "AMAN_TIDAK_AMAN_NA" && currentAnswer === "Tidak Aman");
                 const isWarn =
                   (activeChecklist.mode === "AMAN_TIDAK_AMAN" && currentAnswer === "Yang lain") ||
                   (activeChecklist.mode === "GOOD_FAIR_POOR" && currentAnswer === "FAIR / CUKUP");
@@ -843,6 +867,37 @@ export const WorkAreaInspectionFormPage: React.FC<WorkAreaInspectionFormPageProp
                             { id: "POOR / BURUK", active: "bg-rose-600 text-white shadow-xs" },
                             { id: "N/A", active: "bg-slate-700 text-white shadow-xs" },
                           ] as const
+                        ).map((opt) => (
+                          <button
+                            key={opt.id}
+                            type="button"
+                            onClick={() => handleChecklistChange(itemQuestion, opt.id, customAnswer)}
+                            className={`px-3 py-1.5 rounded-xl text-[11px] font-black transition-all cursor-pointer ${
+                              currentAnswer === opt.id
+                                ? opt.active
+                                : "bg-slate-100 text-slate-600 hover:bg-slate-200"
+                            }`}
+                          >
+                            {opt.id}
+                          </button>
+                        ))}
+                      </div>
+                    )}
+
+                    {(activeChecklist.mode === "OK_TIDAK_OK" ||
+                      activeChecklist.mode === "AMAN_TIDAK_AMAN_NA") && (
+                      <div className="flex flex-wrap items-center gap-2 pl-5">
+                        {(activeChecklist.mode === "OK_TIDAK_OK"
+                          ? [
+                              { id: "OK", active: "bg-emerald-600 text-white shadow-xs" },
+                              { id: "Tidak OK", active: "bg-rose-600 text-white shadow-xs" },
+                              { id: "N/A", active: "bg-slate-700 text-white shadow-xs" },
+                            ]
+                          : [
+                              { id: "Aman", active: "bg-emerald-600 text-white shadow-xs" },
+                              { id: "Tidak Aman", active: "bg-rose-600 text-white shadow-xs" },
+                              { id: "N/A", active: "bg-slate-700 text-white shadow-xs" },
+                            ]
                         ).map((opt) => (
                           <button
                             key={opt.id}

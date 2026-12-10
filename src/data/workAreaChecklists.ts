@@ -1,6 +1,11 @@
 "use client";
 
-export type ChecklistMode = "AMAN_TIDAK_AMAN" | "YA_TIDAK" | "GOOD_FAIR_POOR";
+export type ChecklistMode =
+  | "AMAN_TIDAK_AMAN"
+  | "YA_TIDAK"
+  | "GOOD_FAIR_POOR"
+  | "OK_TIDAK_OK"
+  | "AMAN_TIDAK_AMAN_NA";
 
 export interface WorkAreaChecklistConfig {
   title: string;
@@ -367,6 +372,106 @@ export const WORK_AREA_CHECKLISTS: Record<string, WorkAreaChecklistConfig> = {
       "Terdapat secondary compartement",
       "Rambu Jalur Evakuasi dan Muster Point terlihat dengan jelas",
       "Terpasang rambu penanggung jawab area"
+    ]
+  },
+  "TPS LB3": {
+    "title": "FORM INSPEKSI TPS LIMBAH B3",
+    "subtitle": "Pemeriksaan pengemasan, pelabelan simbol B3, bangunan penyimpanan, ventilasi, eyewash, APAR, dan logbook neraca limbah B3",
+    "mode": "YA_TIDAK",
+    "hasDeptAndPic": true,
+    "specificLocationLabel": "LOKASI TPS LB3",
+    "specificLocationPlaceholder": "Contoh: TPS LB3 Workshop Senyiur / Muara Pahu",
+    "items": [
+      "Pengemasan limbah B3 dilakukan sesuai dengan bentuk limbah B3?",
+      "Pengemasan limbah B3 dilakukan sesuai dengan karakteristik limbah B3?",
+      "Pengemasan limbah B3 dilengkapi dengan simbol label limbah B3?",
+      "Penempatan limbah B3 disesuaikan dengan jenis dan karakteristik limbah B3?",
+      "Kondisi kemasan limbah B3 bebas dari karat?",
+      "Kondisi kemasan limbah B3 tidak bocor?",
+      "Kondisi kemasan limbah B3 tidak meluber?",
+      "Masih dalam batas waktu penyimpanan?",
+      "Bagian luar bangunan diberi papan nama dan terdapat titik koordinat?",
+      "Kondisi TPS terkunci?",
+      "Bagian luar diberi simbol limbah B3 yang sesuai dengan karakteristik limbah B3 yang disimpan?",
+      "Limbah B3 terlindung dari hujan dan sinar matahari?",
+      "Bangunan mempunyai sistem ventilasi?",
+      "Bangunan memiliki saluran dan bak penampung tumpahan (jika menyimpan limbah B3 cair)?",
+      "Penyimpanan menggunakan sistem blok/sel? Masing-masing blok/sel dipisahkan gang/tanggul?",
+      "Kemasan/limbah diberi alas/pallet?",
+      "Adanya APD bagi petugas limbah B3? (masker, sarung tangan & safety shoes)",
+      "Adanya safety shower/eyewash?",
+      "Wadah tampungan eyewash tidak penuh?",
+      "Penerangan cukup?",
+      "Adanya kotak P3K?",
+      "Adanya Pemadam Api Ringan (APAR)?",
+      "Adanya MSDS, SOP Tanggap Darurat, Log Book/neraca limbah B3?"
+    ]
+  },
+  "WTP": {
+    "title": "CHECKLIST INSPEKSI AREA WATER TREATMENT PLANT (WTP)",
+    "subtitle": "Pemeriksaan intake, pompa distribusi, bak proses pengolahan, backwash, bahan kimia/dosing, kualitas air, dan fasilitas darurat",
+    "mode": "OK_TIDAK_OK",
+    "specificLocationLabel": "LOKASI / AREA WTP",
+    "specificLocationPlaceholder": "Contoh: WTP Camp Utama Senyiur / Muara Pahu",
+    "items": [
+      "Area WTP bersih, tertata, memiliki akses aman, dan rambu keselamatan tersedia?",
+      "Intake/sumber air baku dan saringan berfungsi baik serta bebas sumbatan?",
+      "Pompa air baku dan pompa distribusi berfungsi normal, tanpa kebocoran atau suara/getaran abnormal?",
+      "Bak proses pengolahan (koagulasi, flokulasi, sedimentasi, dan filtrasi) dalam kondisi baik?",
+      "Filter dan proses backwash berjalan sesuai prosedur/jadwal?",
+      "Bahan kimia pengolahan tersedia, berlabel, disimpan aman, dan SDS/MSDS tersedia?",
+      "Pompa dosing dan jalur injeksi bahan kimia berfungsi serta tidak bocor?",
+      "Unit disinfeksi dan reservoir air bersih berfungsi, tertutup, dan terlindung dari kontaminasi?",
+      "Pipa, valve, sambungan, dan instalasi listrik dalam kondisi aman serta tidak bocor/rusak?",
+      "Kualitas air (misalnya pH, kekeruhan, dan sisa disinfektan) dipantau dan dicatat sesuai ketentuan?",
+      "Drainase, lumpur/endapan, dan limbah hasil pengolahan dikelola dengan benar?",
+      "APD petugas sesuai risiko pekerjaan dan digunakan saat operasional?",
+      "APAR, P3K, serta fasilitas tanggap darurat bahan kimia tersedia sesuai kebutuhan?",
+      "Logsheet operasional, inspeksi, pemeliharaan, dan hasil pengujian kualitas air tercatat?"
+    ]
+  },
+  "WASHING PAD": {
+    "title": "CHECKLIST INSPEKSI AREA WASHING PAD",
+    "subtitle": "Pemeriksaan lantai, drainase, oil trap/separator, pompa & selang pencuci, instalasi listrik, APD, dan SOP pencucian unit",
+    "mode": "AMAN_TIDAK_AMAN_NA",
+    "specificLocationLabel": "LOKASI / AREA WASHING PAD",
+    "specificLocationPlaceholder": "Contoh: Washing Pad Workshop Senyiur / Muara Pahu",
+    "items": [
+      "Kondisi lantai dan akses Washing Pad aman serta tidak rusak?",
+      "Rambu keselamatan dan pembatas area tersedia?",
+      "Drainase berfungsi baik dan tidak tersumbat?",
+      "Air limbah dialirkan ke penampungan/pengolahan yang ditentukan?",
+      "Oil trap/oil separator berfungsi dengan baik?",
+      "Pompa, mesin pencuci, selang, dan nozzle berfungsi serta tidak bocor?",
+      "Instalasi listrik aman dan terlindung dari air?",
+      "Unit diparkir aman dan dimatikan sesuai prosedur sebelum dicuci?",
+      "Petugas menggunakan APD yang sesuai?",
+      "SOP pencucian unit tersedia dan diterapkan?",
+      "Area bersih, tidak licin, dan bebas tumpahan oli/grease?",
+      "APAR dan P3K tersedia serta mudah dijangkau?"
+    ]
+  },
+  "WATERFILL": {
+    "title": "CHECKLIST INSPEKSI AREA WATER FILL",
+    "subtitle": "Pemeriksaan akses jalur unit, pompa/pipa/nozzle, selang pengisian, instalasi listrik, komunikasi pengisian, dan drainase",
+    "mode": "AMAN_TIDAK_AMAN_NA",
+    "specificLocationLabel": "LOKASI / AREA WATER FILL",
+    "specificLocationPlaceholder": "Contoh: Water Fill KM 5 / Area Workshop",
+    "items": [
+      "Area water fill bersih, tertata, dan bebas dari hambatan?",
+      "Lantai/permukaan area rata, kuat, tidak licin, dan tidak rusak?",
+      "Rambu keselamatan, batas kecepatan, dan petunjuk pengisian tersedia?",
+      "Jalur masuk, posisi pengisian, dan jalur keluar unit aman serta jelas?",
+      "Sumber air dan ketersediaan air mencukupi untuk operasional?",
+      "Pompa, pipa, valve, sambungan, dan nozzle berfungsi baik serta tidak bocor?",
+      "Selang pengisian dalam kondisi baik dan tersimpan rapi setelah digunakan?",
+      "Panel, kabel, dan instalasi listrik terlindung dari air serta dalam kondisi aman?",
+      "Operator/petugas melakukan komunikasi dan memastikan posisi unit aman sebelum pengisian?",
+      "Pengisian air dilakukan sesuai SOP dan tidak meninggalkan unit tanpa pengawasan?",
+      "Tidak terdapat tumpahan atau genangan air yang mengganggu keselamatan dan lingkungan?",
+      "APD yang sesuai digunakan oleh petugas dan APAR/P3K tersedia sesuai kebutuhan area?",
+      "Drainase berfungsi baik dan air limpasan tidak menggenangi area kerja?",
+      "Peralatan, area, dan fasilitas water fill diperiksa serta dipelihara secara berkala?"
     ]
   }
 };
