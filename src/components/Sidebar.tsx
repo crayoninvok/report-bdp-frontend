@@ -241,6 +241,11 @@ export const Sidebar: React.FC<SidebarProps> = ({
           label: "Mine Permit",
           icon: IdCard,
         },
+        {
+          id: "incident-report",
+          label: "Incident Report",
+          icon: AlertTriangle,
+        },
       ],
     },
     {

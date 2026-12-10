@@ -45,6 +45,7 @@ import { WorkAreaInspectionView } from "../components/WorkAreaInspectionView";
 import { WorkAreaInspectionFormPage } from "../components/WorkAreaInspectionFormPage";
 import { SheObservationView } from "../components/SheObservationView";
 import { MinePermitView } from "../components/MinePermitView";
+import { IncidentReportView } from "../components/IncidentReportView";
 
 import {
   Menu,
@@ -372,6 +373,8 @@ export default function Home() {
                       ? "Safety Health & Environment • Observasi"
                       : activeMenu === "mine-permit"
                       ? "Safety Health & Environment • Mine Permit"
+                      : activeMenu === "incident-report"
+                      ? "Safety Health & Environment • Incident Report"
                       : "Dashboard Cost"}
                   </span>
                   {activeMenu.startsWith("coal-") && (
@@ -741,6 +744,8 @@ export default function Home() {
             />
           ) : activeMenu === "mine-permit" ? (
             <MinePermitView user={currentUser} />
+          ) : activeMenu === "incident-report" ? (
+            <IncidentReportView user={currentUser} />
           ) : (
             <DashboardView
               user={currentUser}
