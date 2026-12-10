@@ -17,6 +17,91 @@ const CLOUD_NAME =
 const API_KEY = "864916714767455";
 const API_SECRET = "WpArqR6GW61DEA8jIc_MDv3t0yg";
 const DEFAULT_FOLDER = "bdp-reportapp/hse-folder";
+const AUTO_COMPRESS_THRESHOLD_BYTES = 1.5 * 1024 * 1024; // 1.5 MB
+
+/**
+ * Compresses an image file/blob/data-URL in the browser when it exceeds 1.5 MB.
+ * Scales down oversized dimensions and adjusts JPEG quality to fit under 1.5 MB.
+ */
+export async function compressImageIfNeeded(
+  input: File | Blob | string,
+  maxBytes = AUTO_COMPRESS_THRESHOLD_BYTES
+): Promise<File | Blob | string> {
+  if (typeof window === "undefined") return input;
+
+  let blob: Blob;
+  let originalName = "photo.jpg";
+
+  if (typeof input === "string") {
+    if (!input.startsWith("data:image/")) return input;
+    const approxBytes = Math.ceil((input.length * 3) / 4);
+    if (approxBytes <= maxBytes) return input;
+    blob = await fetch(input).then((r) => r.blob());
+  } else {
+    if (input.size <= maxBytes) return input;
+    const isImage =
+      input.type.startsWith("image/") ||
+      (input instanceof File && /\.(jpe?g|png|webp|bmp)$/i.test(input.name));
+    if (!isImage) return input;
+    blob = input;
+    if (input instanceof File && input.name) {
+      originalName = input.name.replace(/\.[^.]+$/, "") + ".jpg";
+    }
+  }
+
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    const img = await new Promise<HTMLImageElement>((resolve, reject) => {
+      const image = new Image();
+      image.onload = () => resolve(image);
+      image.onerror = (err) => reject(err);
+      image.src = objectUrl;
+    });
+
+    const renderToJpeg = (maxDim: number, quality: number) =>
+      new Promise<Blob | null>((resolve) => {
+        let { naturalWidth: w, naturalHeight: h } = img;
+        if (w > maxDim || h > maxDim) {
+          const ratio = Math.min(maxDim / w, maxDim / h);
+          w = Math.round(w * ratio);
+          h = Math.round(h * ratio);
+        }
+        const canvas = document.createElement("canvas");
+        canvas.width = w;
+        canvas.height = h;
+        const ctx = canvas.getContext("2d");
+        if (!ctx) {
+          resolve(null);
+          return;
+        }
+        ctx.drawImage(img, 0, 0, w, h);
+        canvas.toBlob((b) => resolve(b), "image/jpeg", quality);
+      });
+
+    const attempts: Array<[number, number]> = [
+      [1920, 0.82],
+      [1920, 0.68],
+      [1600, 0.55],
+      [1280, 0.5],
+    ];
+
+    let bestBlob: Blob = blob;
+    for (const [maxDim, quality] of attempts) {
+      const candidate = await renderToJpeg(maxDim, quality);
+      if (candidate && candidate.size < bestBlob.size) {
+        bestBlob = candidate;
+      }
+      if (bestBlob.size <= maxBytes) break;
+    }
+
+    return new File([bestBlob], originalName, { type: "image/jpeg" });
+  } catch (err) {
+    console.warn("Auto image compression skipped:", err);
+    return input;
+  } finally {
+    URL.revokeObjectURL(objectUrl);
+  }
+}
 
 /**
  * Calculates SHA-1 hash in browser environment using Web Crypto API
@@ -85,13 +170,11 @@ export async function uploadHazardPhoto(
   file: File | Blob | string,
   folder = DEFAULT_FOLDER
 ): Promise<CloudinaryUploadResponse> {
+  const preparedFile = await compressImageIfNeeded(file);
+
   try {
     const formData = new FormData();
-    if (file instanceof File || file instanceof Blob) {
-      formData.append("file", file);
-    } else {
-      formData.append("file", file);
-    }
+    formData.append("file", preparedFile);
     formData.append("folder", folder);
 
     const res = await fetch("/api/she/upload", {
@@ -110,7 +193,7 @@ export async function uploadHazardPhoto(
   }
 
   // Fallback to direct client-side signed upload
-  return await directCloudinaryUpload(file, folder);
+  return await directCloudinaryUpload(preparedFile, folder);
 }
 
 /**
