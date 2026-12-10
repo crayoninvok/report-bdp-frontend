@@ -143,6 +143,8 @@ export const HazardReportView: React.FC<HazardReportViewProps> = ({
   const [jenisFilter, setJenisFilter] = useState<string>("ALL"); // "ALL" | "KTA" | "TTA"
   const [lokasiFilter, setLokasiFilter] = useState<string>("ALL");
   const [pjFilter, setPjFilter] = useState<string>("ALL");
+  const [startDateFilter, setStartDateFilter] = useState<string>("");
+  const [endDateFilter, setEndDateFilter] = useState<string>("");
 
   // Pagination (default 15 rows)
   const [currentPage, setCurrentPage] = useState<number>(1);
@@ -371,6 +373,25 @@ export const HazardReportView: React.FC<HazardReportViewProps> = ({
       const pj = (h.penanggungJawabArea || h.picDept || h.picName || "").toUpperCase();
       if (pjFilter !== "ALL" && pj !== pjFilter.toUpperCase()) return false;
 
+      // Date Range Filter
+      if (startDateFilter || endDateFilter) {
+        const rawDate = (h.tanggalPelaporan || h.date || h.createdAt || "").trim();
+        let itemDateStr = "";
+        if (/^\d{4}-\d{2}-\d{2}/.test(rawDate)) {
+          itemDateStr = rawDate.slice(0, 10);
+        } else if (/^\d{2}\/\d{2}\/\d{4}$/.test(rawDate)) {
+          const [dd, mm, yyyy] = rawDate.split("/");
+          itemDateStr = `${yyyy}-${mm}-${dd}`;
+        } else if (rawDate) {
+          const parsed = new Date(rawDate);
+          if (!Number.isNaN(parsed.getTime())) {
+            itemDateStr = parsed.toISOString().slice(0, 10);
+          }
+        }
+        if (startDateFilter && (!itemDateStr || itemDateStr < startDateFilter)) return false;
+        if (endDateFilter && (!itemDateStr || itemDateStr > endDateFilter)) return false;
+      }
+
       // Fulltext Search
       if (searchQuery.trim()) {
         const q = searchQuery.toLowerCase();
@@ -386,7 +407,7 @@ export const HazardReportView: React.FC<HazardReportViewProps> = ({
       }
       return true;
     });
-  }, [hazards, statusFilter, jenisFilter, lokasiFilter, pjFilter, searchQuery]);
+  }, [hazards, statusFilter, jenisFilter, lokasiFilter, pjFilter, startDateFilter, endDateFilter, searchQuery]);
 
   // Pagination Calculations
   const totalRecords = filteredHazards.length;
@@ -401,7 +422,7 @@ export const HazardReportView: React.FC<HazardReportViewProps> = ({
   // Reset pagination to page 1 whenever any filter, search query, site or pageSize changes
   useEffect(() => {
     setCurrentPage(1);
-  }, [searchQuery, statusFilter, jenisFilter, lokasiFilter, pjFilter, selectedSite, pageSize]);
+  }, [searchQuery, statusFilter, jenisFilter, lokasiFilter, pjFilter, startDateFilter, endDateFilter, selectedSite, pageSize]);
 
   // Statistics aligned with Google Form
   const stats = useMemo(() => {
@@ -1068,6 +1089,39 @@ export const HazardReportView: React.FC<HazardReportViewProps> = ({
                 </option>
               ))}
             </select>
+
+            {/* Date Range Filter */}
+            <div className="flex items-center gap-1.5 px-2.5 py-1 rounded-xl border border-slate-200 bg-white text-[11px] font-bold text-slate-700">
+              <Calendar size={12} className="text-slate-400 shrink-0" />
+              <input
+                type="date"
+                value={startDateFilter}
+                onChange={(e) => setStartDateFilter(e.target.value)}
+                title="Dari Tanggal"
+                className="bg-transparent text-[11px] font-bold text-slate-700 focus:outline-hidden cursor-pointer"
+              />
+              <span className="text-slate-400">-</span>
+              <input
+                type="date"
+                value={endDateFilter}
+                onChange={(e) => setEndDateFilter(e.target.value)}
+                title="Sampai Tanggal"
+                className="bg-transparent text-[11px] font-bold text-slate-700 focus:outline-hidden cursor-pointer"
+              />
+              {(startDateFilter || endDateFilter) && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    setStartDateFilter("");
+                    setEndDateFilter("");
+                  }}
+                  title="Reset Filter Tanggal"
+                  className="text-slate-400 hover:text-slate-600 cursor-pointer"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
 
             <button
               type="button"
