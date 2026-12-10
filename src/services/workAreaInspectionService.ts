@@ -203,12 +203,18 @@ export const workAreaInspectionService = {
     data: Omit<WorkAreaInspectionItem, "id" | "inspectionNumber" | "createdAt">
   ): Promise<WorkAreaInspectionItem> => {
     // 1. Try Backend API
+    let res: Response | null = null;
     try {
-      const res = await fetch(`${API_BASE_URL}/she/inspections`, {
+      res = await fetch(`${API_BASE_URL}/she/inspections`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
+    } catch (apiErr) {
+      console.warn("Failed to create inspection on backend API, saving locally:", apiErr);
+    }
+
+    if (res) {
       if (res.ok) {
         const json = await res.json();
         if (json.success && json.data) {
@@ -222,7 +228,9 @@ export const workAreaInspectionService = {
           return json.data;
         }
       }
-    } catch {}
+      const errJson = await res.json().catch(() => null);
+      throw new Error(errJson?.error || errJson?.message || `Gagal menyimpan Inspeksi ke server (HTTP ${res.status})`);
+    }
 
     // 2. Fallback Local Create
     const all = await workAreaInspectionService.getAll("ALL");

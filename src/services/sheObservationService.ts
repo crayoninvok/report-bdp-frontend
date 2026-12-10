@@ -296,13 +296,18 @@ export const sheObservationService = {
   },
 
   async createObservation(data: Partial<SheObservationItem>): Promise<SheObservationItem> {
+    let res: Response | null = null;
     try {
-      const res = await fetch(`${API_BASE_URL}/she/observations`, {
+      res = await fetch(`${API_BASE_URL}/she/observations`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
+    } catch (err: any) {
+      console.warn("API createObservation failed, falling back to local storage", err);
+    }
 
+    if (res) {
       if (res.ok) {
         const json = await res.json();
         if (json.success && json.data) {
@@ -310,9 +315,9 @@ export const sheObservationService = {
         }
       }
       const errJson = await res.json().catch(() => null);
-      throw new Error(errJson?.error || "Gagal menyimpan laporan observasi ke server");
-    } catch (err: any) {
-      console.warn("API createObservation failed, falling back to local storage", err);
+      throw new Error(errJson?.error || errJson?.message || `Gagal menyimpan laporan observasi ke server (HTTP ${res.status})`);
+    }
+    {
       const fallbackItem: SheObservationItem = {
         id: `local-obs-${Date.now()}`,
         observationNumber: `OBS-${data.jobSite === "Senyiur" ? "SN" : "MP"}-${new Date().getFullYear()}-${String(

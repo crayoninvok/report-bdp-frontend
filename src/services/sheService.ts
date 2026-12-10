@@ -656,12 +656,18 @@ export const sheService = {
     data: Omit<HazardReportItem, "id" | "reportNumber" | "createdAt" | "updatedAt">
   ): Promise<HazardReportItem> => {
     // 1. Try to post to Backend API
+    let res: Response | null = null;
     try {
-      const res = await fetch(`${API_BASE_URL}/she/hazards`, {
+      res = await fetch(`${API_BASE_URL}/she/hazards`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(data),
       });
+    } catch (apiErr) {
+      console.warn("Failed to create hazard on backend API, saving locally:", apiErr);
+    }
+
+    if (res) {
       if (res.ok) {
         const json = await res.json();
         if (json.success && json.data) {
@@ -676,8 +682,8 @@ export const sheService = {
           return newItem;
         }
       }
-    } catch (apiErr) {
-      console.warn("Failed to create hazard on backend API, saving locally:", apiErr);
+      const errJson = await res.json().catch(() => null);
+      throw new Error(errJson?.error || errJson?.message || `Gagal menyimpan Hazard Report ke server (HTTP ${res.status})`);
     }
 
     // 2. Fallback to local storage
