@@ -903,7 +903,7 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
       {/* Filter Bar + Table */}
       <div className="bg-white rounded-2xl border border-slate-200/80 p-4 shadow-2xs space-y-3">
         <div className="flex flex-col xl:flex-row xl:items-center justify-between gap-2.5">
-          <div className="relative flex-1 min-w-[220px] max-w-md">
+          <div className="relative flex-1 min-w-55 max-w-md">
             <Search
               size={14}
               className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400"
@@ -913,7 +913,7 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
               placeholder="Cari ID, lokasi, deskripsi, penyebab, korban..."
-              className="w-full pl-8 pr-7 py-1.5 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
+              className="w-full pl-8 pr-7 py-1.5 text-xs rounded-xl border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-1 focus:ring-[#e95623]"
             />
             {searchQuery && (
               <button
@@ -1039,11 +1039,11 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
                 <th className="py-2.5 px-2.5">Lokasi</th>
                 <th className="py-2.5 px-2.5">Departemen</th>
                 <th className="py-2.5 px-2.5">Tipe Insiden</th>
-                <th className="py-2.5 px-2.5 min-w-[180px]">Deskripsi Insiden</th>
-                <th className="py-2.5 px-2.5 min-w-[140px]">Penyebab</th>
+                <th className="py-2.5 px-2.5 min-w-45">Deskripsi Insiden</th>
+                <th className="py-2.5 px-2.5 min-w-35">Penyebab</th>
                 <th className="py-2.5 px-2.5">Korban (Victim)</th>
-                <th className="py-2.5 px-2.5 min-w-[140px]">Penyebab Langsung</th>
-                <th className="py-2.5 px-2.5 min-w-[140px]">Penyebab Tidak Langsung</th>
+                <th className="py-2.5 px-2.5 min-w-35">Penyebab Langsung</th>
+                <th className="py-2.5 px-2.5 min-w-35">Penyebab Tidak Langsung</th>
                 <th className="py-2.5 px-2.5 whitespace-nowrap text-right">Total Cost (RP)</th>
                 <th className="py-2.5 px-2.5 text-center">Status</th>
                 <th className="py-2.5 px-2.5 text-center">Aksi</th>
@@ -1177,7 +1177,7 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
                 type="button"
                 disabled={safePage <= 1}
                 onClick={() => setCurrentPage((p) => Math.max(1, p - 1))}
-                className="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed flex items-center gap-1"
+                className="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
               >
                 <ChevronLeft size={13} /> Prev
               </button>
@@ -1185,7 +1185,7 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
                 type="button"
                 disabled={safePage >= totalPages}
                 onClick={() => setCurrentPage((p) => Math.min(totalPages, p + 1))}
-                className="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-40 cursor-pointer disabled:cursor-not-allowed flex items-center gap-1"
+                className="px-2.5 py-1 rounded-lg border border-slate-200 text-xs font-bold text-slate-600 hover:bg-slate-100 disabled:opacity-40 disabled:cursor-not-allowed flex items-center gap-1"
               >
                 Next <ChevronRight size={13} />
               </button>
@@ -1237,7 +1237,7 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
                         jobSite: e.target.value as "MuaraPahu" | "Senyiur",
                       }))
                     }
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-1 focus:ring-[#e95623]"
                   >
                     <option value="MuaraPahu">Muara Pahu</option>
                     <option value="Senyiur">Senyiur</option>
@@ -1250,7 +1250,7 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
                     required
                     value={form.tanggalKejadian}
                     onChange={(e) => setForm((p) => ({ ...p, tanggalKejadian: e.target.value }))}
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-1 focus:ring-[#e95623]"
                   />
                 </div>
                 <div>
@@ -1261,7 +1261,7 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
                     value={form.lokasiKejadian}
                     onChange={(e) => setForm((p) => ({ ...p, lokasiKejadian: e.target.value }))}
                     placeholder="e.g. Workshop Area B / Jalur Hauling KM 12"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-1 focus:ring-[#e95623]"
                   />
                 </div>
               </div>
@@ -1288,7 +1288,7 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
                 <select
                   value={form.departemenTerkait}
                   onChange={(e) => setForm((p) => ({ ...p, departemenTerkait: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-1 focus:ring-[#e95623]"
                 >
                   {INCIDENT_DEPARTMENTS.map((d) => (
                     <option key={d} value={d}>
@@ -1320,7 +1320,7 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
                 <select
                   value={form.kategoriInsiden}
                   onChange={(e) => setForm((p) => ({ ...p, kategoriInsiden: e.target.value }))}
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-1 focus:ring-[#e95623]"
                 >
                   {INCIDENT_CATEGORIES.map((k) => (
                     <option key={k} value={k}>
@@ -1345,7 +1345,7 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
                     }))
                   }
                   placeholder="e.g. Jelaskan kronologi singkat kejadian insiden..."
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-1 focus:ring-[#e95623]"
                 />
               </div>
 
@@ -1357,7 +1357,7 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
                   value={form.akarMasalah}
                   onChange={(e) => setForm((p) => ({ ...p, akarMasalah: e.target.value }))}
                   placeholder="e.g. Kerusakan instalasi / Kelalaian penempatan alat"
-                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-1 focus:ring-[#e95623]"
                 />
               </div>
 
@@ -1370,7 +1370,7 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
                     value={form.penyebabLangsung}
                     onChange={(e) => setForm((p) => ({ ...p, penyebabLangsung: e.target.value }))}
                     placeholder="e.g. Kontak langsung sisi tajam"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-1 focus:ring-[#e95623]"
                   />
                 </div>
                 <div>
@@ -1384,7 +1384,7 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
                       setForm((p) => ({ ...p, penyebabTidakLangsung: e.target.value }))
                     }
                     placeholder="e.g. Tidak memakai APD sarung tangan"
-                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-1 focus:ring-[#e95623]"
                   />
                 </div>
               </div>
@@ -1414,7 +1414,7 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
                       const val = e.target.value;
                       if (val) setForm((p) => ({ ...p, korbanTerlibat: val }));
                     }}
-                    className="flex-1 min-w-[200px] px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:bg-white focus:border-[#e95623] focus:outline-hidden"
+                    className="flex-1 min-w-50 px-3 py-2 rounded-xl border border-slate-200 bg-slate-50 focus:outline-hidden focus:ring-1 focus:ring-[#e95623]"
                   >
                     <option value="">-- Pilih Nama Korban dari HR (atau Nihil) --</option>
                     <option value="Nihil">Nihil</option>
@@ -1443,7 +1443,7 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
                       value={form.totalCost}
                       onChange={(e) => setForm((p) => ({ ...p, totalCost: e.target.value }))}
                       placeholder="e.g. 8500000"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:border-[#e95623] focus:outline-hidden"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:ring-1 focus:ring-[#e95623]"
                     />
                   </div>
                   <div>
@@ -1456,7 +1456,7 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
                       value={form.hariKerjaHilang}
                       onChange={(e) => setForm((p) => ({ ...p, hariKerjaHilang: e.target.value }))}
                       placeholder="0"
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:border-[#e95623] focus:outline-hidden"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:ring-1 focus:ring-[#e95623]"
                     />
                   </div>
                   <div>
@@ -1466,7 +1466,7 @@ export const IncidentReportView: React.FC<IncidentReportViewProps> = ({ user }) 
                     <select
                       value={form.status}
                       onChange={(e) => setForm((p) => ({ ...p, status: e.target.value }))}
-                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:border-[#e95623] focus:outline-hidden"
+                      className="w-full px-3 py-2 rounded-xl border border-slate-200 bg-white focus:outline-hidden focus:ring-1 focus:ring-[#e95623]"
                     >
                       <option value="OPEN">Open</option>
                       <option value="INVESTIGASI">Investigasi</option>
