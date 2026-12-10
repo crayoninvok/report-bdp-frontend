@@ -66,7 +66,7 @@ export const DailyBreakdownPrintModal: React.FC<DailyBreakdownPrintModalProps> =
 }) => {
   const [showOptions, setShowOptions] = useState(false);
   const [rootCause, setRootCause] = useState<string>(item?.notes || "");
-  const [superintendent, setSuperintendent] = useState<string>("Fandi Achmad Akbar");
+  const [superintendent, setSuperintendent] = useState<string>("");
   const [spareparts, setSpareparts] = useState<SparepartRow[]>([
     { partNumber: "", description: "", qty: "", unit: "" },
     { partNumber: "", description: "", qty: "", unit: "" },
